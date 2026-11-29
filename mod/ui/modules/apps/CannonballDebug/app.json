@@ -1,0 +1,10 @@
+{
+  "name": "Cannonball: Debug",
+  "author": "BeamNG Cannonball",
+  "version": "0.0.1",
+  "description": "Self-test and testing shortcuts: teleport to route points, skip the clock, force states. Marks the run DEBUG.",
+  "directive": "cannonball-debug",
+  "domElement": "<cannonball-debug></cannonball-debug>",
+  "css": { "width": "300px", "height": "420px", "top": "10px", "right": "190px" },
+  "types": ["ui.apps.categories.debug"]
+}

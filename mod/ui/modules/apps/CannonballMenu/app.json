@@ -1,0 +1,10 @@
+{
+  "name": "Cannonball: Menu",
+  "author": "BeamNG Cannonball",
+  "version": "0.0.1",
+  "description": "Start, continue or abandon a Cannonball run, and set the GPS for the route.",
+  "directive": "cannonball-menu",
+  "domElement": "<cannonball-menu></cannonball-menu>",
+  "css": { "width": "300px", "height": "330px", "top": "250px", "left": "10px" },
+  "types": ["ui.apps.categories.gameplay"]
+}

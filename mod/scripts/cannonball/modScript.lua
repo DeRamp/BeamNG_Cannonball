@@ -1,5 +1,13 @@
 -- Runs when the mod is activated. Loads the Cannonball extensions.
-extensions.load("cannonball_report")
-if type(setExtensionUnloadMode) == "function" then
-  setExtensionUnloadMode("cannonball_report", "manual")
+-- Order matters a little: main first, so the others can find it.
+local names = {
+  "cannonball_main",
+  "cannonball_debug",
+  "cannonball_report",
+}
+for _, name in ipairs(names) do
+  extensions.load(name)
+  if type(setExtensionUnloadMode) == "function" then
+    setExtensionUnloadMode(name, "manual")
+  end
 end

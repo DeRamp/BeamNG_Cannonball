@@ -1,0 +1,10 @@
+{
+  "name": "Cannonball: HUD",
+  "author": "BeamNG Cannonball",
+  "version": "0.0.1",
+  "description": "Run clock, pace, distance left, fuel range, speed limit, radar detector and police heat.",
+  "directive": "cannonball-hud",
+  "domElement": "<cannonball-hud></cannonball-hud>",
+  "css": { "width": "260px", "height": "230px", "top": "10px", "left": "10px" },
+  "types": ["ui.apps.categories.gameplay"]
+}
