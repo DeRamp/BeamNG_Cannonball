@@ -1,6 +1,6 @@
 # BeamNG Cannonball: Game Design Document
 
-**Status:** Draft v0.1 (2026-11-29)
+**Status:** Draft v0.2 (2026-11-29)
 **Owner:** Aidan (DeRamp)
 **Target:** BeamNG.drive 0.40.x, running on top of BeamNG.Earth (TecnaGamer) as an add-on
 **Release plan:** solo hobby project, public release on the BeamNG repo when ready
@@ -43,7 +43,7 @@ Source: [TecnaGamer/BeamNG.Earth](https://github.com/tecnagamer/beamng.earth), R
 - **Roads:** built from OSM and painted into the terrain (no floating road surface). Bridge decks and tunnels exist. Short rail bridges are handled by dipping the road under them.
 - **Navigation:** navgraph, GPS routes and place search are marked done (v1.7). Long-distance GPS for "Cannonball Run, ~4,500 km" is a stated upstream goal, which is good news for us.
 - **Traffic:** AI traffic, signals and stop signs are marked done (v1.8), off by default.
-- **Known issues that matter to us:** bumpy roads, coarse ground tiles over roads, non-colliding geometry over roads, sidewalks that pull the car down, roundabouts, underwater tunnels not done, and **streaming that can't keep up above 100 mph on Chicago highways**. BeamMP multiplayer is listed as "later".
+- **Known issues that matter to us:** bumpy roads, coarse ground tiles over roads, non-colliding geometry over roads, sidewalks that pull the car down, roundabouts, underwater tunnels not done, and **streaming that can't keep up above 100 mph on Chicago highways**.
 
 ### 2.2 Extension points BeamNG.Earth already offers
 
@@ -80,7 +80,9 @@ No existing add-on fixes the bridge/overpass/underpass or traffic problems we ca
 
 ### 2.5 BeamMP and same-car co-drivers
 
-BeamMP syncs vehicles that each belong to one player. It has no built-in "two players in one car". Upstream BeamNG.Earth also lists BeamMP support as "later", so floating-origin rebasing and block streaming over BeamMP are unproven.
+**BeamNG.Earth already supports BeamMP** (since 1.6.0-beta; since 1.6.3 Earth servers have their own category in the BeamMP server browser). Hosting is a normal BeamMP server with BeamNG.Earth's server package and `Map = /levels/beamng_earth/info.json`. Each player runs the Earth app, which builds the world on their own PC, and the server keeps cars, positions and damage in sync. Sources: [Earth issue #4](https://github.com/TecnaGamer/BeamNG.Earth/issues/4), [Earth issue #94](https://github.com/TecnaGamer/BeamNG.Earth/issues/94). Upstream still describes it as in testing, and versions must match on every client.
+
+That solves the hard part (both players seeing the same world). What's left for us is the co-driver role. BeamMP syncs vehicles that each belong to one player, and has no built-in "two players in one car". Since the co-driver stays in the driver's car, both clients are always in the same area, which is the case Earth's multiplayer handles best.
 
 Our plan:
 
@@ -88,7 +90,7 @@ Our plan:
 - **The co-driver joins the same BeamMP server and spectates the driver's car** (BeamMP supports spectating other players' vehicles), so their client streams the same area.
 - **Co-driver tools run over BeamMP custom events** (`TriggerServerEvent` / `TriggerClientEvent`) through a small server plugin we write. Both players can use every co-driver tool (section 7.6).
 - **Driver swaps** move car ownership between clients. BeamMP doesn't support handing a car over directly, so a swap is: stop the car, save its full state (position, damage, fuel, parts), despawn it on one client, and respawn it on the other. This matches real life, since you have to stop to swap.
-- **Risk:** this is the least proven part of the design. It gets its own spike in milestone M5 and can slip without blocking solo play.
+- **Risk:** same-car play and driver swaps are still unproven on Earth. They get their own spike in milestone M5 and can slip without blocking solo play.
 
 ### 2.6 Traffic, roadworks and weather data sources
 
@@ -329,7 +331,7 @@ Based on the idea of the "slow auto repair" mod: after a crash you have to wait 
 - Elapsed real time, distance driven, distance left.
 - **Average speed** = distance driven / elapsed time (includes all stops).
 - **Moving average** = distance driven / time moving.
-- **Pace** (the key stat): projected finish time = elapsed time + distance left / average speed. Also shown as projected total run time and as ahead or behind a target time.
+- **Pace** (the key stat): projected finish time = elapsed time + distance left / average speed. Also shown as projected total run time and as ahead or behind the record and leaderboard markers (section 9.4).
 - Top speed, time above set speeds, time stopped (fuel, repair, police, breaks).
 - Fuel used, fuel stops, fuel economy.
 - Crashes, repair time, damage taken.
@@ -350,14 +352,42 @@ Based on the idea of the "slow auto repair" mod: after a crash you have to wait 
 - A full stats screen in the menu.
 - Layouts are saved and can be shared.
 
-### 9.4 Saves
+### 9.4 Record and leaderboard markers
+
+Pace is compared against real Cannonball history and against other players.
+
+- **Historical records:** a built-in table of coast-to-coast record runs. Each record becomes a marker that shows where that team would have been at your current elapsed time, and your ETA versus their finish. When your projected finish is about to beat a record, the HUD shows it coming up ("Bolian 2013, 28:50: you're projected 22 min ahead") and a callout when you pass it.
+- Default record table (from [Wikipedia: Cannonball Run challenge](https://en.wikipedia.org/wiki/Cannonball_Run_challenge)). Routes and start/finish points varied, so these are compared by elapsed time only, and each entry notes its route:
+
+| Year | Time | Team | Car |
+|---|---|---|---|
+| 1933 | 53:30 | Erwin "Cannon Ball" Baker | Graham-Paige Blue Streak 8 |
+| 1964 | 48:09 | Stanley Rosenthal, Skip Jaehne | Sunbeam Imp Sport |
+| 1971 | 40:51 | Brock Yates Sr and Jr, Steve Smith, Jim Williams | Dodge Custom Sportsman |
+| 1971 | 35:54 | Dan Gurney, Brock Yates | Ferrari Daytona |
+| 1975 | 35:53 | Jack May, Rick Cline | Ferrari Dino 246 GTS |
+| 1979 | 32:51 | Dave Heinz, Dave Yarborough | Jaguar XJS |
+| 1983 | 32:07 | David Diem, Doug Turner | Ferrari 308 (US Express) |
+| 2006 | 31:04 | Alex Roy, Dave Maher | BMW M5 |
+| 2013 | 28:50 | Ed Bolian, Dave Black, Dan Huang | Mercedes CL55 AMG |
+| 2019 | 27:25 | Arne Toman, Doug Tabbutt, Berkeley Chadwick | Mercedes E63 AMG |
+| 2020 | 26:38 | Chris Allen, James Allen, Kale Odhner | Audi A8 (disputed) |
+| 2020 | 25:39 | Arne Toman, Doug Tabbutt, Dunadel Daryoush | Audi S6 (current accepted record) |
+
+  Disputed runs are labeled as disputed. Claims shown to be false (such as the 2020 solo 25:55) are left out. The table is a data file, so it's easy to update.
+- **Historical records have no position data**, so their marker assumes an even average speed along your route (distance = their average speed x your elapsed time). This is labeled as an estimate.
+- **Leaderboard markers:** runs on the same route from the leaderboard (and your own past runs) are shown the same way, using their real 1 Hz telemetry, so the marker is where they actually were at that elapsed time. The player picks which ones to show: world best, best in class, friends, personal best, or a time just ahead of their pace.
+- Markers show on the map and minimap, and as a list in a HUD widget sorted by gap. Far-away markers are drawn as a simple dot with a label, not a car, so they cost almost nothing.
+- Offline, the HUD uses the built-in record table and your local runs; leaderboard markers need the leaderboard service (milestone M7).
+
+### 9.5 Saves
 
 - One save per run, written often (every few seconds and on every important event). It holds the car's full state, run state and the stats so far.
 - **Standard and Iron Man:** you can quit and resume, but you can't go back. The save is append-only: a run log plus the latest snapshot.
 - **Arcade:** a few manual save slots you can reload.
 - Several runs can exist at once (different routes), each in its own folder.
 
-### 9.5 Telemetry log, heatmap and ghost (data size study)
+### 9.6 Telemetry log, heatmap and ghost (data size study)
 
 What we can afford to record over a ~30-hour run:
 
@@ -477,17 +507,16 @@ Talks to BeamNG.Earth only through `beamngEarth_api`, its hooks, its add-on mani
 | M2 | World trust | Corridor cache, route validator, patch layer, glitch inspector and reports. Checks the official route end to end. |
 | M3 | Core rules | Presets, lockouts, saves, timed repair with carryover, fuel and stations, telemetry log |
 | M4 | Police and traffic | Traps, patrols, heat per state, countermeasures, data-driven traffic, weather |
-| M5 | Co-driver | BeamMP spike, then co-driver tools and driver swaps |
-| M6 | Stats and polish | Splits by state, configurable UI, heatmap, optional ghost, performance pass |
-| M7 | Public beta | Docs, credits, BeamNG repo release, run export, then the leaderboard |
+| M5 | Co-driver | Same-car spike on Earth's BeamMP support, then co-driver tools and driver swaps |
+| M6 | Stats and polish | Splits by state, configurable UI, record markers, heatmap, optional ghost, performance pass |
+| M7 | Public beta | Docs, credits, BeamNG repo release, run export, then the leaderboard and leaderboard markers |
 
 ---
 
 ## 17. Open questions
 
 1. Can an add-on edit a block's road and collision geometry today, or do we need the upstream "block built" hook? (Answered in M1.)
-2. How does BeamNG.Earth behave over BeamMP with floating origin? (M5 spike.)
-3. Do you want a target time to race against by default (for example a well-known record), or just your own best?
-4. Should tickets cost money (a budget for the run) as well as time?
-5. Code license: MIT, or something else?
-6. Should the shared patch file be downloaded automatically, or shipped only with mod updates?
+2. Does same-car play work cleanly on Earth's BeamMP support, including floating-origin rebases and driver swaps? (M5 spike.)
+3. Should tickets cost money (a budget for the run) as well as time?
+4. Code license: MIT, or something else?
+5. Should the shared patch file be downloaded automatically, or shipped only with mod updates?
