@@ -1,0 +1,10 @@
+{
+  "name": "Cannonball: Co-driver",
+  "author": "BeamNG Cannonball",
+  "version": "0.0.1",
+  "description": "BeamMP co-driver: open a seat or ride along, use the co-driver tools, and swap drivers.",
+  "directive": "cannonball-codriver",
+  "domElement": "<cannonball-codriver></cannonball-codriver>",
+  "css": { "width": "260px", "height": "300px", "top": "250px", "right": "10px" },
+  "types": ["ui.apps.categories.gameplay"]
+}

@@ -115,7 +115,7 @@ local function carInfo()
     end
     list[#list + 1] = { slot = slot, name = name, source = src }
   end
-  return { file = file, parts = parts, vars = cfg.vars or {}, list = list }
+  return { file = file, parts = parts, vars = cfg.vars or {}, list = list, config = cfg }
 end
 
 function M.carFingerprint()
@@ -123,7 +123,7 @@ function M.carFingerprint()
   if not c then return nil end
   local class, modded, unknown = lockouts.carClass(c.list)
   return { fingerprint = lockouts.fingerprint(c.file, c.parts, c.vars), class = class, modded = modded,
-    unknownSources = unknown, file = c.file, vars = c.vars }
+    unknownSources = unknown, file = c.file, vars = c.vars, config = c.config }
 end
 
 function M.world()
