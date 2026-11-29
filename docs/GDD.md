@@ -1,6 +1,6 @@
 # BeamNG Cannonball: Game Design Document
 
-**Status:** Draft v0.3 (2026-11-29)
+**Status:** Draft v0.4 (2026-11-29)
 **Owner:** Aidan (DeRamp)
 **Target:** BeamNG.drive 0.40.x, running on top of BeamNG.Earth (TecnaGamer) as an add-on
 **Release plan:** solo hobby project, public release on the BeamNG repo when ready
@@ -97,7 +97,7 @@ Our plan:
 | Need | Candidate | Live / historical | Licensing notes |
 |---|---|---|---|
 | Traffic volume by hour, weekday and season | FHWA Travel Monitoring (TMAS continuous count stations, Traffic Volume Trends) | Historical | US federal data, public domain. Best fit for "how busy is I-80 in Nebraska at 3 AM on a Tuesday in July". |
-| Live traffic speed and flow | TomTom Traffic Flow API, HERE Traffic API | Live | Free tiers exist. Terms limit caching and redistribution, so each player would use their own API key. We cannot ship their data. |
+| Live traffic speed and flow | TomTom Traffic Flow API, HERE Traffic API | Live | **Not used.** Traffic is always historical (see the plan below). Terms also limit caching and redistribution. |
 | Historical speeds on the national highway system | NPMRDS (INRIX data for FHWA, via RITIS) | Historical | Restricted to public agencies and their partners. **Not usable** for a public mod. |
 | Regional speed data | Caltrans PeMS and similar state systems | Both | Free with registration, but coverage is one state each. Nice to have later. |
 | Live incidents and closures | State 511 feeds | Live | Each state has its own terms and format. |
@@ -107,7 +107,7 @@ Our plan:
 | State boundaries | US Census TIGER/Line cartographic boundaries | Static | Public domain. Used for splits and police jurisdictions. |
 | Gas stations, speed limits, speed cameras | OpenStreetMap (`amenity=fuel`, `maxspeed`, `highway=speed_camera`) | Static | ODbL, already used by BeamNG.Earth. |
 
-**Plan:** ship with FHWA historical volume profiles baked into a small table (a few MB, see section 7.1), Open-Meteo weather and WZDx roadworks. Live traffic is an optional setting where the player pastes their own TomTom or HERE key.
+**Plan:** traffic is always historical. FHWA hourly volume profiles are baked into a small table (a few MB, see section 7.1) and give a good average of what traffic should be like on any given day, past or future. There is no live traffic and no API key. Open-Meteo weather and WZDx roadworks are used as before.
 
 ---
 
@@ -139,7 +139,8 @@ Our plan:
 
 - The player picks a date and a local start time.
 - **Past date:** historical traffic profile, historical weather and that day's sun position.
-- **Today or a future date:** live traffic (if a key is set) and the live or forecast weather, falling back to historical averages for that week of the year.
+- **Today or a future date:** the same historical traffic averages for that weekday, hour and season, plus live or forecast weather, falling back to historical weather averages for that week of the year.
+- Traffic is always the historical average for the chosen day, never live.
 - The date also sets the season: daylight hours, holiday traffic peaks (Thanksgiving, July 4th), and winter weather in the Rockies.
 
 ### 5.2 Ruleset presets
@@ -151,13 +152,14 @@ Rules are configurable one by one. Presets set them all at once:
 | Reload a save to undo | Yes | No | No |
 | Crash repair wait | 10 s | Scales with damage (section 7.4) | Scales with damage, x2 |
 | Engine damage and wear carry over through repair | No | Yes | Yes |
-| Fuel carries over through repair | No | Yes | Yes |
+| Fuel carries over through repair | Yes | Yes | Yes |
 | Swap car mid-run | Yes | No | No |
 | Arrest | +15 min penalty | +2 h penalty, heat stays | Run ends |
 | Car totaled (engine dead, can't move) | Free respawn, +10 min | Tow: +2 h, fixed | Run ends |
-| Out of fuel | Free jerry can, +5 min | Fuel delivery: +45 min | Run ends |
-| Police | Low | Realistic | Realistic, more aggressive |
-| Radar detectors and jammers | Always legal | Real state laws | Real state laws |
+| Out of fuel | Tow to last station passed, time scales with tow distance (section 7.5) | Tow to last station passed, time scales with tow distance (section 7.5) | Run ends |
+| Police | Low | Realistic | Realistic |
+| Aggressive police (option) | Off | Off | Off |
+| Countermeasures (radar detector, jammer, etc.) | Always allowed | Always allowed | Always allowed |
 | Leaderboard class | Unranked | Ranked or Open | Ranked or Open (Iron Man tag) |
 
 Any change to a preset marks the run "Custom" (unranked).
@@ -241,7 +243,7 @@ Optional "probe drive" for flagged spots only: an AI car drives 1 km either side
 
 - Uses BeamNG.Earth's AI traffic, which uses BeamNG's own traffic system.
 - **Density** comes from the FHWA hourly volume profile for the road type, state, weekday, hour and month, scaled to a small vehicle pool.
-- **Speed** comes from live flow data when available, else from historical profiles, else the speed limit plus a realistic offset.
+- **Speed** comes from historical profiles, else the speed limit plus a realistic offset.
 - Rush hour in big cities, empty interstates at night, holiday peaks and roadworks slowdowns.
 - Roadworks from WZDx: lane closures, lower speed limits, and higher fines and police presence.
 - **Performance:** every AI car in BeamNG is a full soft-body vehicle, which is expensive. Traffic uses a small pool (default 8, max set by the player) recycled around the player, and favours simple vehicles. Dense traffic is shown with cheaper means where possible (more parked cars, traffic further ahead) rather than more simulated cars.
@@ -250,6 +252,8 @@ Optional "probe drive" for flagged spots only: an AI car drives 1 km either side
 ### 7.2 Police
 
 Built on BeamNG's existing police and pursuit system, extended with our own state-level rules.
+
+**Realistic by default.** On Standard and Iron Man, police behave like real highway patrol: real-world trap density, response times and pursuit behaviour, with no rubber-banding or boosted cars. **Aggressive police** is a separate option on any preset, off by default, for players who want more traps, faster response and harder pursuits. Arcade uses lighter police.
 
 - **Speed traps:** stationary units placed along the route. Density depends on the state, road type, time of day and current heat. Real enforcement patterns inform the defaults (for example "speed enforced by aircraft" stretches and known heavy-enforcement states), set per state in a data file.
 - **Patrols:** moving police in traffic.
@@ -264,8 +268,10 @@ Built on BeamNG's existing police and pursuit system, extended with our own stat
 
 Both driver and co-driver can use all of these.
 
-- **Radar detector:** alerts on radar bands at range, with realistic false alerts (automatic doors, other cars' blind spot sensors). Illegal in Virginia and DC (and in commercial vehicles); getting stopped with one there adds a fine and time.
-- **Laser jammer:** reduces laser detection range. Legality set per state from a data file.
+Countermeasures are **always allowed, in every state and every preset**. It's a Cannonball; the law isn't part of the rules. Getting stopped with them costs no extra time.
+
+- **Radar detector:** alerts on radar bands at range, with realistic false alerts (automatic doors, other cars' blind spot sensors).
+- **Laser jammer:** reduces laser detection range.
 - **CB radio / Waze-style reports:** simulated reports from other drivers about police ahead, with a delay and some wrong reports.
 - **Spotter view:** the co-driver can look far ahead along the route (a "binoculars" camera) to spot police and traffic.
 - **Route and fuel planning:** see the next gas stations, fuel range, roadworks and weather ahead; reroute around closures.
@@ -278,8 +284,8 @@ Based on the idea of the "slow auto repair" mod: after a crash you have to wait 
 
 - **Repair wait time** scales with damage: `wait = base + k x damage`, set by the preset. A light scrape is a few seconds; a big wreck is minutes. The clock keeps running.
 - During the wait, the car is stopped and the repair progresses visibly.
-- **What carries over through a repair (Standard and Iron Man):**
-  - Fuel level (a repair doesn't refill the tank).
+- **What carries over through a repair (Standard and Iron Man, except fuel, which carries over on every preset):**
+  - Fuel level, on every preset (a repair never refills the tank).
   - Engine damage and wear: before the repair, we save the powertrain's damage values (engine, radiator, oil, transmission); after the repair, we put them back.
   - Tire wear.
 - **What gets fixed:** body panels, suspension and steering geometry, so the car is drivable.
@@ -294,7 +300,9 @@ Based on the idea of the "slow auto repair" mod: after a crash you have to wait 
 - **Fill rate:** realistic, about 8 to 10 gallons per minute, so a full tank takes real minutes.
 - Optional: diesel only at stations that have it, station opening hours, and fuel prices as a stat.
 - **Auxiliary fuel tanks** (a classic Cannonball trick) are allowed in Open class, and in Ranked only if built from stock parts.
-- Running out of fuel follows the preset.
+- **Fuel always carries over through a repair** on every preset. A repair never refills the tank.
+- **Running out of fuel (Arcade and Standard): tow to the last station you passed.** The car is towed back along your route to the last gas station you drove past, and you refuel and drive on from there. Time added = tow dispatch wait (default 30 min) + tow distance / tow speed (default 45 mph). So running dry 10 miles past a station costs about 43 minutes, and 60 miles past costs about 1 h 50 min, plus the miles you have to drive again. Both values are settings.
+- **Running out of fuel (Iron Man): the run ends.**
 
 ### 7.6 Driver swaps and co-driver (multiplayer)
 
@@ -524,7 +532,7 @@ Talks to BeamNG.Earth only through `beamngEarth_api`, its hooks, its add-on mani
 - **OpenStreetMap:** ODbL. Show attribution in the mod and its credits.
 - **FHWA, NOAA, Census data:** US public domain. Credit them anyway.
 - **Open-Meteo:** CC BY 4.0, needs attribution.
-- **TomTom / HERE:** each player uses their own key under the provider's terms. We don't cache or share their data beyond what the terms allow.
+- **TomTom / HERE:** not used, since traffic is historical only.
 - **NPMRDS:** not used (restricted to agencies).
 - **BeamNG:** follow the BeamNG modding and repository terms when publishing. No paid features.
 - **"Cannonball":** use it as a description of the classic run. Check the name is fine before public release.
