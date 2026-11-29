@@ -86,6 +86,9 @@ function M.buildIssueUrl(ctx)
       { "template", M.TEMPLATE },
       { "title", title },
       { "reporter", ctx.reporter },
+      { "what-happened", ctx.whatHappened },
+      { "expected", ctx.expected },
+      { "steps", ctx.steps },
       { "mod-version", ctx.modVersion or M.MOD_VERSION },
       { "game-version", ctx.gameVersion or "unknown" },
       { "earth-version", ctx.earthVersion or "unknown" },
@@ -137,7 +140,8 @@ function M.collectContext()
   ctx.earthVersion = safe(function()
     local api = g("beamngEarth_api")
     if type(api) ~= "table" then return nil end
-    local v = api.version
+    -- earthVersion() is the app's version; version() is only the API's.
+    local v = api.earthVersion or api.version
     if type(v) == "function" then v = v() end
     return v
   end)
@@ -174,6 +178,40 @@ function M.openReport()
     notify("Couldn't open a browser. The bug report link is on your clipboard.")
   end
   M.log("I", "bug report link built (" .. #url .. " chars)")
+  return url
+end
+
+-- Route glitch report (GDD 6.4): a spot from the route validator, with the
+-- suggested patch, as a prefilled bug form.
+function M.glitchContext(spot, patch, ctx)
+  ctx = ctx or {}
+  local rules = table.concat(spot.ruleList or {}, ", ")
+  ctx.title = string.format("[Glitch] %s at %.5f, %.5f", spot.text or "route glitch", spot.lat or 0, spot.lon or 0)
+  ctx.whatHappened = string.format(
+    "Route validator found: %s (%s), severity %s, %d probes, %.1f miles into the route.\n" ..
+    "Location: %.6f, %.6f\nOSM ways: %s\nSuggested patch: %s",
+    spot.text or "?", rules, spot.severity or "?", spot.count or 0, (spot.from or 0) / 1609.344,
+    spot.lat or 0, spot.lon or 0, table.concat((function()
+      local t = {} for w in pairs(spot.wayIds or {}) do t[#t + 1] = w end table.sort(t) return t end)(), ", "),
+    patch and require("cannonball/core/json").encode(patch) or "none")
+  ctx.expected = "A smooth, drivable road with nothing in the lane (GDD section 6.2)."
+  ctx.steps = string.format("1. Teleport to %.6f, %.6f on BeamNG.Earth.\n2. Drive the road through it at the limit.",
+    spot.lat or 0, spot.lon or 0)
+  return ctx
+end
+
+function M.openGlitchReport(spot, patch)
+  local ctx = M.collectContext()
+  M.glitchContext(spot, patch, ctx)
+  local url = M.buildIssueUrl(ctx)
+  local open = g("openWebBrowser")
+  if type(open) == "function" and pcall(open, url) then
+    notify("Glitch report opened in your browser. Add a screenshot, then press Submit.")
+  else
+    local clip = g("setClipboard")
+    if type(clip) == "function" then pcall(clip, url) end
+    notify("Couldn't open a browser. The glitch report link is on your clipboard.")
+  end
   return url
 end
 

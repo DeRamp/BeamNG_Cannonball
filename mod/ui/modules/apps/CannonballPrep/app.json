@@ -1,0 +1,10 @@
+{
+  "name": "Cannonball: Route prep",
+  "author": "BeamNG Cannonball",
+  "version": "0.0.1",
+  "description": "Plan the whole route, pre-load the corridor, check it for road glitches, and inspect or report each spot.",
+  "directive": "cannonball-prep",
+  "domElement": "<cannonball-prep></cannonball-prep>",
+  "css": { "width": "340px", "height": "380px", "top": "250px", "left": "320px" },
+  "types": ["ui.apps.categories.gameplay"]
+}
