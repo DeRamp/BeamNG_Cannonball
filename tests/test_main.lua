@@ -6,6 +6,7 @@ local T = {}
 function T.new_run_sets_gps_and_saves()
   local main, earth, st = H.freshMain()
   local run = assert(main.newRun({ challenge = "c2c", startDate = "2026-07-04", startTime = "06:00" }))
+  main.onUpdate(0.3) -- staged at the start zone
   H.eq(run.status, "staged")
   H.truthy(#earth.gpsCalls >= 1)
   H.truthy(#earth.gpsCalls[1] <= 11)
@@ -17,6 +18,7 @@ end
 function T.sim_start_uses_chosen_date_in_start_zone_time()
   local main = H.freshMain()
   local run = assert(main.newRun({ challenge = "c2c", startDate = "2026-07-04", startTime = "06:00" }))
+  main.onUpdate(0.3) -- staged at the start zone
   local tu = require("cannonball/core/timeutil")
   H.eq(run.simStartUtc, tu.utc(2026, 7, 4, 10, 0), "06:00 EDT")
 end
@@ -24,6 +26,7 @@ end
 function T.ticks_start_the_clock_and_push_ui()
   local main, earth, _, t = H.freshMain()
   local run = assert(main.newRun({ challenge = "c2c" }))
+  main.onUpdate(0.3) -- staged at the start zone
   local s = run.route.challenge.start
   earth.pos = { lat = s.lat, lon = s.lon, speed = 0 }; earth.state = "NY"
   main.onUpdate(0.3)
@@ -31,7 +34,7 @@ function T.ticks_start_the_clock_and_push_ui()
   local p = geo.offset(s, 270, 1000)
   earth.pos = { lat = p.lat, lon = p.lon, speed = 30 }
   t.now = t.now + 1
-  main.onUpdate(0.3)
+  main.onUpdate(0.6) -- long enough for a UI push too
   H.eq(run.status, "running")
   H.eq(t.lastUi.name, "CannonballState")
   H.eq(t.lastUi.data.status, "running")
@@ -41,6 +44,7 @@ end
 function T.continue_after_closing_counts_time_away()
   local main, earth, st, t = H.freshMain()
   local run = assert(main.newRun({ challenge = "c2c" }))
+  main.onUpdate(0.3) -- staged at the start zone
   local p = geo.offset(run.route.challenge.start, 270, 1000)
   earth.pos = { lat = p.lat, lon = p.lon, speed = 30 }; earth.state = "NY"
   main.onUpdate(0.3)
@@ -81,6 +85,7 @@ end
 function T.abandon()
   local main = H.freshMain()
   local run = assert(main.newRun({ challenge = "c2c" }))
+  main.onUpdate(0.3) -- staged at the start zone
   H.truthy(main.abandon())
   H.eq(run.status, "ended"); H.eq(run.endReason, "abandoned")
   H.truthy(main.newRun({ challenge = "c2c" }), "can start again")
@@ -91,6 +96,18 @@ function T.ui_new_run_from_json()
   H.truthy(main.uiNewRun('{"challenge":"reverse","preset":"standard","startTime":"07:30"}'))
   H.eq(main.currentRun().route.challenge.key, "reverse")
   H.eq(main.currentRun().route.settings.startTime, "07:30")
+end
+
+function T.new_run_takes_the_car_to_the_start_and_waits()
+  local main, earth, _, t = H.freshMain()
+  earth.pos = { lat = 39, lon = -77, speed = 0 }
+  local run = assert(main.newRun({ challenge = "c2c" }))
+  H.eq(earth.teleports[1].name, run.route.challenge.start.name)
+  -- Even if the car is somewhere else, the clock waits for the start zone.
+  earth.pos = { lat = 39, lon = -77, speed = 20 }
+  t.now = t.now + 1
+  main.onUpdate(0.3)
+  H.eq(run.status, "staged")
 end
 
 function T.view_without_run()
@@ -110,6 +127,7 @@ end
 
 local function running(main, earth, t, opts)
   local run = assert(main.newRun(opts or { challenge = "c2c" }))
+  main.onUpdate(0.3) -- staged at the start zone
   local p = geo.offset(run.route.challenge.start, 270, 1000)
   earth.pos = { lat = p.lat, lon = p.lon, speed = 30 }; earth.state = "NY"
   t.vehicle = { fuelL = 50, fuelCapL = 70, damage = 0 }
@@ -120,6 +138,7 @@ end
 function T.rules_come_from_the_menu()
   local main = H.freshMain()
   local run = assert(main.newRun({ challenge = "c2c", preset = "ironman", aggressivePolice = true }))
+  main.onUpdate(0.3) -- staged at the start zone
   H.eq(run.rules.preset, "ironman"); H.truthy(run.rules.aggressivePolice)
   H.eq(main.view().preset, "Iron Man")
 end

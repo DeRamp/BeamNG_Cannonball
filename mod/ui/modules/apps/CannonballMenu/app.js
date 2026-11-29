@@ -33,6 +33,8 @@ angular.module('beamng.apps')
       '      <option value="c2c">Cannonball (NYC to Redondo Beach)</option>' +
       '      <option value="c2c2c">C2C2C (there and back)</option>' +
       '      <option value="reverse">Reverse Cannonball</option>' +
+      '      <option value="test_city">Test: Manhattan streets (3 km)</option>' +
+      '      <option value="test_bridge">Test: George Washington Bridge</option>' +
       '    </select></label><br/>' +
       '    <label>Preset <select ng-model="form.preset">' +
       '      <option value="arcade">Arcade</option><option value="standard">Standard</option>' +
@@ -48,7 +50,11 @@ angular.module('beamng.apps')
       '    <div style="font-size:11px;opacity:0.8;">Drive to the start zone first (or use the Debug app). ' +
       '      The clock starts when you leave the zone.</div>' +
       '  </div>' +
+      '  <button ng-if="v.status === \'finished\' || v.status === \'ended\'" ng-click="call(\'uiExport()\')" ' +
+      '    style="width:100%;margin-top:4px;">Export run file</button>' +
       '  <div style="margin-top:6px;font-size:11px;opacity:0.8;" ng-repeat="t in v.toasts.slice(-3)">{{t.text}}</div>' +
+      '  <div style="margin-top:6px;font-size:10px;opacity:0.6;">A game, not a guide: never speed on real roads. ' +
+      '    Map data &copy; OpenStreetMap contributors. See CREDITS.md.</div>' +
       '</div>',
     replace: true,
     restrict: 'EA',

@@ -279,12 +279,18 @@ function M.newRun(opts)
   run.countermeasures = gear
   run.lockBase = lockouts.baseline(world)
   run.violations = {}
+  run.progress.mustEnterStart = true
   S.run = run
   S.todSynced = false
   S.legIndex = 1
   S.legs = nil
   M.planLegs()
   M.setGps(1)
+  -- Take the car to the start zone (fair: nothing has started yet).
+  local st0 = r.challenge.start
+  if not (run.pos and require("cannonball/core/geo").inZone(run.pos, st0)) and not (opts and opts.noTeleport) then
+    M.env.earth.teleport(st0.lat, st0.lon, st0.name or "Start")
+  end
   M.save()
   appendEvent({ type = "created", t = now, challenge = run.challengeId, route = run.routeId })
   notify("Run staged: " .. r.name .. ". The clock starts when you leave the start zone.")
@@ -691,7 +697,8 @@ function M.board()
   local run = S.run
   if not run or not run.rules then return nil end
   return rules.classify(run.rules, {
-    carClass = run.car and run.car.class, debugUsed = (run.meta and (run.meta.debugUsed or run.meta.unranked)),
+    carClass = run.car and run.car.class,
+    debugUsed = (run.meta and (run.meta.debugUsed or run.meta.unranked)) or run.route.challenge.test,
     reloaded = run.meta and run.meta.reloaded, cleared = run.prep and run.prep.cleared or false,
     verified = runCore.verified(run),
   })
@@ -740,7 +747,38 @@ function M.onBeamNGEarthWorldReady()
   if S.run and runCore.isActive(S.run) then M.setGps(S.legIndex) end
 end
 
+-- BeamNG.Earth add-on options (beamngEarth_addon.json at the mod's root).
+function M.applyOptions(values)
+  if type(values) ~= "table" then return end
+  if values.syncTimeOfDay ~= nil then M.settings.syncTimeOfDay = values.syncTimeOfDay end
+  if values.ghost ~= nil then M.settings.ghost = values.ghost end
+  local world = g("cannonball_world")
+  if world and world.settings then
+    if values.maxTraffic then world.settings.maxPool = values.maxTraffic end
+    if values.manageTraffic ~= nil then world.settings.manageTraffic = values.manageTraffic end
+  end
+end
+
+function M.onBeamNGEarthAddonOptions(info)
+  if type(info) == "table" and (info.id == nil or info.id == "cannonball") then M.applyOptions(info.values) end
+end
+
+-- Export the current (or a given) run to settings/cannonball/exports/.
+function M.exportRun(id)
+  local run = S.run
+  if id and (not run or run.id ~= id) then run = M.env.storage.readJson(runDir(id) .. "/snapshot.json") end
+  if not run then return nil, "no run" end
+  M.writeTelemetry()
+  local path, file = require("cannonball/export").write(M, run)
+  notify(string.format("Run exported to %s. Checks: %s", path, file.check.ok and "passed" or
+    (#file.check.problems .. " problem(s)")))
+  return path, file
+end
+
+function M.uiExport() M.exportRun() end
+
 function M.onExtensionLoaded()
+  pcall(function() M.applyOptions(M.env.earth.addonOptions("cannonball")) end)
   pcall(M.loadPastRuns)
   local ok, run = pcall(M.continueRun)
   if ok and run then M.env.log("I", "resumed run " .. tostring(run.id)) end

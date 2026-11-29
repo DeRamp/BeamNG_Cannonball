@@ -84,6 +84,7 @@ function M.teleportPastStart(metres)
   local s = run.route.challenge.start
   local f = run.route.challenge.finish
   local p = geo.offset(s, geo.bearing(s, f), (s.radius or 150) + (tonumber(metres) or 100))
+  run.progress.seenStart = true -- we come from the start zone
   return teleport(p, "Past the start line")
 end
 

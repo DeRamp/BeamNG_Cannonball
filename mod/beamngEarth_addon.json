@@ -1,0 +1,12 @@
+{
+  "options": [
+    { "key": "maxTraffic", "label": "Max traffic cars", "type": "int", "default": 8, "min": 0, "max": 30,
+      "help": "Cannonball sizes BeamNG's traffic pool from historical averages, up to this many cars." },
+    { "key": "manageTraffic", "label": "Historical traffic", "type": "bool", "default": true,
+      "help": "Let Cannonball set traffic density from the time of day, weekday and season." },
+    { "key": "syncTimeOfDay", "label": "Real time of day", "type": "bool", "default": true,
+      "help": "Set the sun to the run's local time." },
+    { "key": "ghost", "label": "Record 10 Hz ghost", "type": "bool", "default": false,
+      "help": "A pose track for ghost markers. About 10 MB for a 30-hour run." }
+  ]
+}

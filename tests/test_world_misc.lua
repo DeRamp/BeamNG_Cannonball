@@ -58,6 +58,7 @@ function T.world_pool_follows_time_of_day()
   world.env = { setPool = function(n) pools[#pools + 1] = n; return true end, chase = function() return true end }
   H.withGlobals({ cannonball_main = main }, function()
     local run = assert(main.newRun({ challenge = "c2c", startDate = "2026-07-08", startTime = "03:00" }))
+    main.onUpdate(0.3) -- staged at the start zone
     local p = geo.offset(run.route.challenge.start, 270, 1000)
     earth.pos = { lat = p.lat, lon = p.lon, speed = 30 }; earth.state = "NY"
     main.onUpdate(0.3)

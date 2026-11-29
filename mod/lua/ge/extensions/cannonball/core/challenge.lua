@@ -44,6 +44,22 @@ M.BUILTIN = {
   },
 }
 
+-- Short test routes for in-game testing (docs/TESTING.md). Unranked.
+M.BUILTIN.test_city = {
+  key = "test_city", name = "Test: Manhattan streets", test = true,
+  description = "Red Ball Garage to the Javits Center, about 3 km of city streets.",
+  start = zone(M.PLACES.redBall),
+  finish = { name = "Javits Center, NY", lat = 40.75744, lon = -74.00212, radius = 150 },
+  checkpoints = {}, ordered = true, areas = {},
+}
+M.BUILTIN.test_bridge = {
+  key = "test_bridge", name = "Test: George Washington Bridge", test = true,
+  description = "Fort Lee, NJ over the George Washington Bridge into Manhattan: a bridge deck and ramps.",
+  start = { name = "Fort Lee, NJ", lat = 40.85118, lon = -73.97006, radius = 120 },
+  finish = { name = "Washington Heights, NY", lat = 40.84755, lon = -73.93700, radius = 150 },
+  checkpoints = {}, ordered = true, areas = {},
+}
+
 -- 48 States: start and finish are the player's choice and part of the challenge.
 function M.fortyEight(start, finish)
   local areas = {}
@@ -150,6 +166,10 @@ function M.update(c, p, s)
   if p.finished then return ev end
   local inStart = geo.inZone(s, c.start)
   if not p.leftStart then
+    -- A run staged away from the start (mustEnterStart) waits until the car
+    -- has been in the start zone, so the clock never starts on its own.
+    if inStart then p.seenStart = true end
+    if p.mustEnterStart and not p.seenStart then return ev end
     if not inStart then
       p.leftStart = true
       p.leftStartAt = s.t

@@ -89,6 +89,7 @@ end
 function T.controller_markers_and_summary()
   local main, earth, st, t = H.freshMain()
   local run = assert(main.newRun({ challenge = "c2c" }))
+  main.onUpdate(0.3) -- staged at the start zone
   local p = geo.offset(run.route.challenge.start, 270, 1000)
   earth.pos = { lat = p.lat, lon = p.lon, speed = 50 }; earth.state = "NY"
   earth.remaining = 4.4e6
