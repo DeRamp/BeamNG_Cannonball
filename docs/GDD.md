@@ -1,6 +1,6 @@
 # BeamNG Cannonball: Game Design Document
 
-**Status:** Draft v0.4 (2026-11-29)
+**Status:** Draft v0.5 (2026-11-29)
 **Owner:** Aidan (DeRamp)
 **Target:** BeamNG.drive 0.40.x, running on top of BeamNG.Earth (TecnaGamer) as an add-on
 **Release plan:** solo hobby project, public release on the BeamNG repo when ready
@@ -266,17 +266,35 @@ Built on BeamNG's existing police and pursuit system, extended with our own stat
 
 ### 7.3 Police countermeasures and co-driver tools
 
-Both driver and co-driver can use all of these.
+Both driver and co-driver can use all of these. Solo players get them too, operated by the driver.
 
 Countermeasures are **always allowed, in every state and every preset**. It's a Cannonball; the law isn't part of the rules. Getting stopped with them costs no extra time.
 
-- **Radar detector:** alerts on radar bands at range, with realistic false alerts (automatic doors, other cars' blind spot sensors).
-- **Laser jammer:** reduces laser detection range.
-- **CB radio / Waze-style reports:** simulated reports from other drivers about police ahead, with a delay and some wrong reports.
+**Countermeasure kit.** Before the run, the player picks a kit in the garage. Kit items are mod equipment, not vehicle parts, so they're allowed in Ranked class too. Each item has a power or space cost, so you can't take everything. For example, the roof-mounted items add drag.
+
+**Detection**
+- **Radar detector:** alerts on X, K and Ka bands at range, with realistic false alerts (automatic doors, other cars' blind spot sensors). Options: GPS lockouts that learn and mute false alerts you've passed before, and arrow direction (front or rear).
+- **Laser (lidar) detector:** alerts when a lidar gun hits you. Usually too late on its own, which is why the jammer exists.
+- **Police scanner:** hear police radio for the area you're in. Gives a short warning when a unit is called about a speeding car, and when a pursuit or roadblock is being set up ahead.
+- **Aircraft tracker (ADS-B style):** shows police and state patrol aircraft on the map, so you know when an aircraft enforcement zone is actually being watched.
+- **Speed trap database:** known trap spots and aircraft zones from earlier runs, shown on the map. Fed by your own past runs (and later the community), so it's never perfect.
+
+**Seeing**
+- **Thermal vision (night):** a thermal camera view the co-driver (or the driver, on a small HUD inset) can switch to. It shows warm engines, people and parked police cars clearly in the dark, even with their lights off in a median or behind a sign. Range and field of view are limited, and it washes out in hot weather and daylight. Built as a cheap shader plus highlighting of nearby AI vehicles the game already knows about, so it adds no extra render pass. Options: forward-mounted (wide) or roof-mounted (longer range, more drag).
+- **Night vision (low-light):** a cheaper, wider alternative to thermal. Brightens the scene but doesn't make hidden police stand out.
 - **Spotter view:** the co-driver can look far ahead along the route (a "binoculars" camera) to spot police and traffic.
+
+**Defense**
+- **Laser jammer:** reduces lidar detection range, so a lidar gun gets no reading until you're close enough to slow down.
+- **Light kill switches:** turn off brake lights, tail lights or all lights at night so you're harder to spot from behind. Driving dark at speed is very risky, and getting seen with lights off raises heat.
+- **License plate cover / tint:** reduces the chance an aircraft or camera match can be tied to you, which lowers the heat bump from a pass you weren't stopped for.
+
+**Information**
+- **CB radio / Waze-style reports:** simulated reports from other drivers about police ahead, with a delay and some wrong reports.
 - **Route and fuel planning:** see the next gas stations, fuel range, roadworks and weather ahead; reroute around closures.
 - **Traffic and weather overlay** on the map.
-- Solo players get all of these too, operated by the driver.
+
+Every item is a separate module that can be turned off. Each one is checked against the performance rules in section 12, and nothing that needs a second camera render (like a live rear-view thermal) is in by default.
 
 ### 7.4 Crashes, damage and repair
 
