@@ -1,6 +1,6 @@
 # BeamNG Cannonball: Game Design Document
 
-**Status:** Draft v0.2 (2026-11-29)
+**Status:** Draft v0.5 (2026-11-29)
 **Owner:** Aidan (DeRamp)
 **Target:** BeamNG.drive 0.40.x, running on top of BeamNG.Earth (TecnaGamer) as an add-on
 **Release plan:** solo hobby project, public release on the BeamNG repo when ready
@@ -23,7 +23,7 @@ The only reason you should ever crash is your own driving. Before a run starts, 
 
 ### Classic route (default)
 
-Red Ball Garage, Manhattan, NY to the Portofino Hotel, Redondo Beach, CA: roughly 2,800 miles. Players can build any other route in the route editor (section 8).
+Red Ball Garage, Manhattan, NY to the Portofino Hotel, Redondo Beach, CA: roughly 2,800 miles. Players can take any roads between the two, and can build other challenges, such as C2C2C or every-state runs, in the route editor (section 8).
 
 ---
 
@@ -97,7 +97,7 @@ Our plan:
 | Need | Candidate | Live / historical | Licensing notes |
 |---|---|---|---|
 | Traffic volume by hour, weekday and season | FHWA Travel Monitoring (TMAS continuous count stations, Traffic Volume Trends) | Historical | US federal data, public domain. Best fit for "how busy is I-80 in Nebraska at 3 AM on a Tuesday in July". |
-| Live traffic speed and flow | TomTom Traffic Flow API, HERE Traffic API | Live | Free tiers exist. Terms limit caching and redistribution, so each player would use their own API key. We cannot ship their data. |
+| Live traffic speed and flow | TomTom Traffic Flow API, HERE Traffic API | Live | **Not used.** Traffic is always historical (see the plan below). Terms also limit caching and redistribution. |
 | Historical speeds on the national highway system | NPMRDS (INRIX data for FHWA, via RITIS) | Historical | Restricted to public agencies and their partners. **Not usable** for a public mod. |
 | Regional speed data | Caltrans PeMS and similar state systems | Both | Free with registration, but coverage is one state each. Nice to have later. |
 | Live incidents and closures | State 511 feeds | Live | Each state has its own terms and format. |
@@ -107,7 +107,7 @@ Our plan:
 | State boundaries | US Census TIGER/Line cartographic boundaries | Static | Public domain. Used for splits and police jurisdictions. |
 | Gas stations, speed limits, speed cameras | OpenStreetMap (`amenity=fuel`, `maxspeed`, `highway=speed_camera`) | Static | ODbL, already used by BeamNG.Earth. |
 
-**Plan:** ship with FHWA historical volume profiles baked into a small table (a few MB, see section 7.1), Open-Meteo weather and WZDx roadworks. Live traffic is an optional setting where the player pastes their own TomTom or HERE key.
+**Plan:** traffic is always historical. FHWA hourly volume profiles are baked into a small table (a few MB, see section 7.1) and give a good average of what traffic should be like on any given day, past or future. There is no live traffic and no API key. Open-Meteo weather and WZDx roadworks are used as before.
 
 ---
 
@@ -139,7 +139,8 @@ Our plan:
 
 - The player picks a date and a local start time.
 - **Past date:** historical traffic profile, historical weather and that day's sun position.
-- **Today or a future date:** live traffic (if a key is set) and the live or forecast weather, falling back to historical averages for that week of the year.
+- **Today or a future date:** the same historical traffic averages for that weekday, hour and season, plus live or forecast weather, falling back to historical weather averages for that week of the year.
+- Traffic is always the historical average for the chosen day, never live.
 - The date also sets the season: daylight hours, holiday traffic peaks (Thanksgiving, July 4th), and winter weather in the Rockies.
 
 ### 5.2 Ruleset presets
@@ -151,13 +152,14 @@ Rules are configurable one by one. Presets set them all at once:
 | Reload a save to undo | Yes | No | No |
 | Crash repair wait | 10 s | Scales with damage (section 7.4) | Scales with damage, x2 |
 | Engine damage and wear carry over through repair | No | Yes | Yes |
-| Fuel carries over through repair | No | Yes | Yes |
+| Fuel carries over through repair | Yes | Yes | Yes |
 | Swap car mid-run | Yes | No | No |
 | Arrest | +15 min penalty | +2 h penalty, heat stays | Run ends |
 | Car totaled (engine dead, can't move) | Free respawn, +10 min | Tow: +2 h, fixed | Run ends |
-| Out of fuel | Free jerry can, +5 min | Fuel delivery: +45 min | Run ends |
-| Police | Low | Realistic | Realistic, more aggressive |
-| Radar detectors and jammers | Always legal | Real state laws | Real state laws |
+| Out of fuel | Tow to last station passed, time scales with tow distance (section 7.5) | Tow to last station passed, time scales with tow distance (section 7.5) | Run ends |
+| Police | Low | Realistic | Realistic |
+| Aggressive police (option) | Off | Off | Off |
+| Countermeasures (radar detector, jammer, etc.) | Always allowed | Always allowed | Always allowed |
 | Leaderboard class | Unranked | Ranked or Open | Ranked or Open (Iron Man tag) |
 
 Any change to a preset marks the run "Custom" (unranked).
@@ -165,7 +167,7 @@ Any change to a preset marks the run "Custom" (unranked).
 ### 5.3 Car rules and classes
 
 - Before the run, the player can build and tune their car freely in the normal BeamNG garage.
-- **Ranked class:** stock BeamNG vehicles and stock parts only. Checked by comparing every part and its source against the base game's file list. Any modded part, vehicle or config file from a mod drops the run to Open.
+- **Ranked class:** stock BeamNG vehicles and stock parts only, plus this mod's own countermeasure parts (section 7.3). Checked by comparing every part and its source against the base game's file list. Any modded part, vehicle or config file from a mod drops the run to Open.
 - **Open class:** anything goes, including modded cars and parts.
 - The car's config is fingerprinted (a hash of the part tree and tuning values) and stored with the run.
 - **After launch:** no part changes. Tuning changes are allowed only where a real driver could do them at a stop (tire pressures). Mid-run car swaps follow the preset (section 5.2).
@@ -179,7 +181,7 @@ Once the run starts, these are disabled or flag the run:
 - Spawning or swapping vehicles (except where the preset allows it).
 - Changing traffic density, police settings, weather or time of day.
 - Loading new mods or turning mods on or off (mod list hash is checked on each session start).
-- Changing the route.
+- Changing the challenge. (You can still leave your planned route while driving; see section 8.3.)
 
 Honest caveat: a single-player PC mod can't be fully cheat-proof. The goal is to make cheating deliberate and detectable, not impossible (section 10).
 
@@ -241,7 +243,7 @@ Optional "probe drive" for flagged spots only: an AI car drives 1 km either side
 
 - Uses BeamNG.Earth's AI traffic, which uses BeamNG's own traffic system.
 - **Density** comes from the FHWA hourly volume profile for the road type, state, weekday, hour and month, scaled to a small vehicle pool.
-- **Speed** comes from live flow data when available, else from historical profiles, else the speed limit plus a realistic offset.
+- **Speed** comes from historical profiles, else the speed limit plus a realistic offset.
 - Rush hour in big cities, empty interstates at night, holiday peaks and roadworks slowdowns.
 - Roadworks from WZDx: lane closures, lower speed limits, and higher fines and police presence.
 - **Performance:** every AI car in BeamNG is a full soft-body vehicle, which is expensive. Traffic uses a small pool (default 8, max set by the player) recycled around the player, and favours simple vehicles. Dense traffic is shown with cheaper means where possible (more parked cars, traffic further ahead) rather than more simulated cars.
@@ -250,6 +252,8 @@ Optional "probe drive" for flagged spots only: an AI car drives 1 km either side
 ### 7.2 Police
 
 Built on BeamNG's existing police and pursuit system, extended with our own state-level rules.
+
+**Realistic by default.** On Standard and Iron Man, police behave like real highway patrol: real-world trap density, response times and pursuit behaviour, with no rubber-banding or boosted cars. **Aggressive police** is a separate option on any preset, off by default, for players who want more traps, faster response and harder pursuits. Arcade uses lighter police.
 
 - **Speed traps:** stationary units placed along the route. Density depends on the state, road type, time of day and current heat. Real enforcement patterns inform the defaults (for example "speed enforced by aircraft" stretches and known heavy-enforcement states), set per state in a data file.
 - **Patrols:** moving police in traffic.
@@ -262,15 +266,35 @@ Built on BeamNG's existing police and pursuit system, extended with our own stat
 
 ### 7.3 Police countermeasures and co-driver tools
 
-Both driver and co-driver can use all of these.
+Both driver and co-driver can use all of these. Solo players get them too, operated by the driver.
 
-- **Radar detector:** alerts on radar bands at range, with realistic false alerts (automatic doors, other cars' blind spot sensors). Illegal in Virginia and DC (and in commercial vehicles); getting stopped with one there adds a fine and time.
-- **Laser jammer:** reduces laser detection range. Legality set per state from a data file.
-- **CB radio / Waze-style reports:** simulated reports from other drivers about police ahead, with a delay and some wrong reports.
+Countermeasures are **always allowed, in every state and every preset**. It's a Cannonball; the law isn't part of the rules. Getting stopped with them costs no extra time.
+
+**Countermeasures are car parts.** Every item below is installed in BeamNG's normal car customization (parts) menu before the run, in a "Cannonball" parts category, just like any other part. They have real weight and mounting spots, and roof-mounted items add drag, so you can't take everything without a cost. Countermeasure parts from this mod are the one exception to the stock-only rule, so they're allowed in Ranked class (section 5.3). Like any part, they can't be changed after launch.
+
+**Detection**
+- **Radar detector:** alerts on X, K and Ka bands at range, with realistic false alerts (automatic doors, other cars' blind spot sensors). Options: GPS lockouts that learn and mute false alerts you've passed before, and arrow direction (front or rear).
+- **Laser (lidar) detector:** alerts when a lidar gun hits you. Usually too late on its own, which is why the jammer exists.
+- **Police scanner:** hear police radio for the area you're in. Gives a short warning when a unit is called about a speeding car, and when a pursuit or roadblock is being set up ahead.
+- **Aircraft tracker (ADS-B style):** shows police and state patrol aircraft on the map, so you know when an aircraft enforcement zone is actually being watched.
+- **Speed trap database:** known trap spots and aircraft zones from earlier runs, shown on the map. Fed by your own past runs (and later the community), so it's never perfect.
+
+**Seeing**
+- **Thermal vision (night):** a thermal camera view the co-driver (or the driver, on a small HUD inset) can switch to. It shows warm engines, people and parked police cars clearly in the dark, even with their lights off in a median or behind a sign. Range and field of view are limited, and it washes out in hot weather and daylight. Built as a cheap shader plus highlighting of nearby AI vehicles the game already knows about, so it adds no extra render pass. Options: forward-mounted (wide) or roof-mounted (longer range, more drag).
+- **Night vision (low-light):** a cheaper, wider alternative to thermal. Brightens the scene but doesn't make hidden police stand out.
 - **Spotter view:** the co-driver can look far ahead along the route (a "binoculars" camera) to spot police and traffic.
+
+**Defense**
+- **Laser jammer:** reduces lidar detection range, so a lidar gun gets no reading until you're close enough to slow down.
+- **Light kill switches:** turn off brake lights, tail lights or all lights at night so you're harder to spot from behind. Driving dark at speed is very risky, and getting seen with lights off raises heat.
+- **License plate cover / tint:** reduces the chance an aircraft or camera match can be tied to you, which lowers the heat bump from a pass you weren't stopped for.
+
+**Information**
+- **CB radio / Waze-style reports:** simulated reports from other drivers about police ahead, with a delay and some wrong reports.
 - **Route and fuel planning:** see the next gas stations, fuel range, roadworks and weather ahead; reroute around closures.
 - **Traffic and weather overlay** on the map.
-- Solo players get all of these too, operated by the driver.
+
+Every item is a separate module that can be turned off. Each one is checked against the performance rules in section 12, and nothing that needs a second camera render (like a live rear-view thermal) is in by default.
 
 ### 7.4 Crashes, damage and repair
 
@@ -278,8 +302,8 @@ Based on the idea of the "slow auto repair" mod: after a crash you have to wait 
 
 - **Repair wait time** scales with damage: `wait = base + k x damage`, set by the preset. A light scrape is a few seconds; a big wreck is minutes. The clock keeps running.
 - During the wait, the car is stopped and the repair progresses visibly.
-- **What carries over through a repair (Standard and Iron Man):**
-  - Fuel level (a repair doesn't refill the tank).
+- **What carries over through a repair (Standard and Iron Man, except fuel, which carries over on every preset):**
+  - Fuel level, on every preset (a repair never refills the tank).
   - Engine damage and wear: before the repair, we save the powertrain's damage values (engine, radiator, oil, transmission); after the repair, we put them back.
   - Tire wear.
 - **What gets fixed:** body panels, suspension and steering geometry, so the car is drivable.
@@ -294,7 +318,9 @@ Based on the idea of the "slow auto repair" mod: after a crash you have to wait 
 - **Fill rate:** realistic, about 8 to 10 gallons per minute, so a full tank takes real minutes.
 - Optional: diesel only at stations that have it, station opening hours, and fuel prices as a stat.
 - **Auxiliary fuel tanks** (a classic Cannonball trick) are allowed in Open class, and in Ranked only if built from stock parts.
-- Running out of fuel follows the preset.
+- **Fuel always carries over through a repair** on every preset. A repair never refills the tank.
+- **Running out of fuel (Arcade and Standard): tow to the last station you passed.** The car is towed back along your route to the last gas station you drove past, and you refuel and drive on from there. Time added = tow dispatch wait (default 30 min) + tow distance / tow speed (default 45 mph). So running dry 10 miles past a station costs about 43 minutes, and 60 miles past costs about 1 h 50 min, plus the miles you have to drive again. Both values are settings.
+- **Running out of fuel (Iron Man): the run ends.**
 
 ### 7.6 Driver swaps and co-driver (multiplayer)
 
@@ -312,15 +338,48 @@ Based on the idea of the "slow auto repair" mod: after a crash you have to wait 
 
 ---
 
-## 8. Route editor
+## 8. Route editor and challenges
 
-- **Start and finish:** pick on the BeamNG.Earth world map or by address search.
-- **Waypoints:** drag to adjust the route, add required checkpoints, mark "must use" or "avoid" roads.
-- **Routing:** uses BeamNG.Earth's navgraph and `gpsSet()`. Long routes are split into legs between waypoints, so the router never has to solve the whole country in one go. This is where the "minor tweaks to GPS routing" happen: leg splitting, preferring interstates, and avoiding roads the validator flagged.
-- **Stats preview:** total miles, states crossed, estimated time at a chosen average speed, fuel stops needed for the chosen car.
+The route editor separates **what you have to do** (the challenge) from **how you get there** (your route). Leaderboards rank challenges, so two players on different roads still compete on the same board.
+
+### 8.1 Challenges
+
+A challenge is the set of rules that defines a run type:
+
+- **Start point** and **finish point** (each a small zone, such as the Red Ball Garage or the Portofino Hotel).
+- Optional **required checkpoints**: places you must reach, in a fixed order or in any order.
+- Optional **required areas**: for example "enter every one of the 48 contiguous states", checked with the TIGER state boundaries.
+- Optional limits: maximum distance, and road types not allowed.
+
+Built-in challenges:
+
+| Challenge | Rules |
+|---|---|
+| **Cannonball (C2C)** | Red Ball Garage, NYC to the Portofino Hotel, Redondo Beach. Any roads. |
+| **C2C2C** | NYC to Redondo Beach and back to NYC. The turnaround point is a required checkpoint. |
+| **48 States** | Enter every contiguous state, in any order. Start and finish are the player's choice, but they are part of the challenge, so runs with the same start and finish share a board. |
+| **Reverse Cannonball** | Redondo Beach to NYC. |
+| **Custom** | Any start, finish, checkpoints and areas the player sets. Custom challenges can be shared, and anyone running the same one shares its board. |
+
+A challenge is identified by a hash of its rules (start and finish zones, checkpoints, areas, order), so the same challenge always gets the same board, wherever it came from.
+
+### 8.2 Building your route
+
+- **Start and finish** come from the challenge. For a custom challenge, pick them on the BeamNG.Earth world map or by address search.
+- **Shape the route between them, point to point:** add, drag and delete via points anywhere along the route, pick between alternatives the router suggests for each leg, and mark roads as "must use" or "avoid". Via points only guide your own route, unlike the challenge's required checkpoints.
+- **Routing:** uses BeamNG.Earth's navgraph and `gpsSet()`. Long routes are split into legs between points, so the router never has to solve the whole country in one go. This is where the "minor tweaks to GPS routing" happen: leg splitting, preferring interstates, and avoiding roads the validator flagged.
+- **Area challenges (48 States):** the editor suggests a state order and a route through them, then you adjust it. It shows which states the current route covers and which are still missing.
+- **Stats preview:** total miles, states crossed, estimated time at a chosen average speed, fuel stops needed for the chosen car, and how many corridor blocks need downloading.
 - **Start time:** date and time picker (section 5.1).
-- **Save and share:** routes are small files (a list of waypoints plus settings) that can be shared. A route's hash is part of the run record, so leaderboards compare like with like.
-- The official Cannonball route ships as a built-in, locked route for leaderboards.
+- **Save and share:** routes are small files (the challenge, the via points and settings) that can be shared. Several routes can be saved for the same challenge.
+
+### 8.3 Leaderboards and route choice
+
+- **Leaderboards are per challenge, not per route.** Any route counts on the same board as long as the challenge is the same: same start and finish, and the same checkpoints and areas if it has any.
+- The run record stores both the challenge hash (which board it goes on) and the route hash (which roads were planned), so people can see and copy the routes fast runs used.
+- **A run is valid when the telemetry shows** it left the start zone, reached every required checkpoint and area (in order, if the challenge says so), and finished in the finish zone.
+- **Leaving your planned route mid-run is allowed**, because real drivers detour around closures and police. Your route is a plan, not a rule. Roads outside the pre-cached, validated corridor stream live and haven't been checked, so the HUD warns you when you leave the corridor, and a glitch there can't be marked "game fault".
+- Ranked runs still need the planned route to be cleared by the validator before the start (section 6.3).
 
 ---
 
@@ -375,8 +434,8 @@ Pace is compared against real Cannonball history and against other players.
 | 2020 | 25:39 | Arne Toman, Doug Tabbutt, Dunadel Daryoush | Audi S6 (current accepted record) |
 
   Disputed runs are labeled as disputed. Claims shown to be false (such as the 2020 solo 25:55) are left out. The table is a data file, so it's easy to update.
-- **Historical records have no position data**, so their marker assumes an even average speed along your route (distance = their average speed x your elapsed time). This is labeled as an estimate.
-- **Leaderboard markers:** runs on the same route from the leaderboard (and your own past runs) are shown the same way, using their real 1 Hz telemetry, so the marker is where they actually were at that elapsed time. The player picks which ones to show: world best, best in class, friends, personal best, or a time just ahead of their pace.
+- **Historical records have no position data**, so their marker assumes an even average speed along your route, and only applies to the Cannonball challenge (distance = their average speed x your elapsed time). This is labeled as an estimate.
+- **Leaderboard markers:** runs of the same challenge from the leaderboard (and your own past runs) are shown the same way, using their real 1 Hz telemetry, so the marker is where they actually were at that elapsed time, even if they took different roads. The gap is shown as the difference in projected finish time, since distance left is not comparable across routes. The player picks which ones to show: world best, best in class, friends, personal best, or a time just ahead of their pace.
 - Markers show on the map and minimap, and as a list in a HUD widget sorted by gap. Far-away markers are drawn as a simple dot with a label, not a car, so they cost almost nothing.
 - Offline, the HUD uses the built-in record table and your local runs; leaderboard markers need the leaderboard service (milestone M7).
 
@@ -409,8 +468,9 @@ What we can afford to record over a ~30-hour run:
 
 ## 10. Run validation and leaderboards
 
-- **Tamper-evident log:** each telemetry block includes the hash of the block before it (a hash chain), plus the mod version, mod list hash, car fingerprint, route hash and ruleset.
-- **Plausibility checks** when a run is submitted: no impossible speeds or jumps, fuel use matches distance, clock checks passed, the route followed in order.
+- **Tamper-evident log:** each telemetry block includes the hash of the block before it (a hash chain), plus the mod version, mod list hash, car fingerprint, challenge hash, route hash and ruleset.
+- **Plausibility checks** when a run is submitted: no impossible speeds or jumps, fuel use matches distance, clock checks passed, and the start, finish and every required checkpoint and area reached (section 8.3).
+- **One board per challenge** (section 8.3), with every route choice on the same board.
 - **Classes on the board:** Ranked (stock), Open (modded), each with Standard and Iron Man tags. Custom rulesets and Arcade are unranked.
 - **Leaderboard service:** a small hosted service, later. The first public versions can just export a run file people can share.
 - Honest limits: a determined cheater on their own PC can fake a log. The board accepts that and relies on checks, replays of the telemetry and community reporting.
@@ -490,7 +550,7 @@ Talks to BeamNG.Earth only through `beamngEarth_api`, its hooks, its add-on mani
 - **OpenStreetMap:** ODbL. Show attribution in the mod and its credits.
 - **FHWA, NOAA, Census data:** US public domain. Credit them anyway.
 - **Open-Meteo:** CC BY 4.0, needs attribution.
-- **TomTom / HERE:** each player uses their own key under the provider's terms. We don't cache or share their data beyond what the terms allow.
+- **TomTom / HERE:** not used, since traffic is historical only.
 - **NPMRDS:** not used (restricted to agencies).
 - **BeamNG:** follow the BeamNG modding and repository terms when publishing. No paid features.
 - **"Cannonball":** use it as a description of the classic run. Check the name is fine before public release.
