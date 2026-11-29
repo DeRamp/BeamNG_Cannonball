@@ -5,6 +5,7 @@ local names = {
   "cannonball_vehicles",
   "cannonball_debug",
   "cannonball_prep",
+  "cannonball_world",
   "cannonball_report",
 }
 for _, name in ipairs(names) do

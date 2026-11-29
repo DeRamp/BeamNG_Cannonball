@@ -36,6 +36,11 @@ angular.module('beamng.apps')
       '    <div ng-if="v.heat !== undefined">Heat {{v.heat.toFixed(0)}}<span ng-if="v.pursuit" style="color:#f44336;"> &middot; PURSUIT</span></div>' +
       '    <div ng-if="v.detector && v.detector.alert" style="color:#ffeb3b;font-weight:bold;">' +
       '      {{v.detector.band}} {{v.detector.strength}} {{v.detector.direction}}</div>' +
+      '    <div ng-if="v.policeStop && v.policeStop.phase === \'signal\'" style="color:#f44336;font-weight:bold;">' +
+      '      POLICE: pull over ({{v.policeStop.left.toFixed(0)}} s)</div>' +
+      '    <div ng-if="v.policeStop && v.policeStop.phase === \'ticket\'" style="color:#90caf9;">Ticket: {{dur(v.policeStop.left)}} left</div>' +
+      '    <div ng-if="v.pursuit" style="color:#f44336;">Pursuer {{v.pursuit.gap.toFixed(0)}} m behind</div>' +
+      '    <div ng-if="v.weather" style="opacity:0.8;">{{v.weather}}</div>' +
       '    <div ng-if="v.repair" style="color:#90caf9;">Repairing: {{dur(v.repair.left)}} left</div>' +
       '    <div ng-if="v.marker" style="color:#a5d6a7;">{{v.marker}}</div>' +
       '    <div ng-if="v.offCorridor" style="color:#ffb74d;">Off the prepared corridor</div>' +

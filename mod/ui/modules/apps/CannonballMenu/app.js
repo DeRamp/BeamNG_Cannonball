@@ -18,6 +18,9 @@ angular.module('beamng.apps')
       '    <button ng-click="call(\'uiRepair()\')" style="width:49%;margin-top:4px;">Repair / tow</button>' +
       '    <button ng-click="call(v.fuel && v.fuel.refueling ? \'uiStopRefuel()\' : \'uiRefuel()\')" style="width:49%;">' +
       '      {{v.fuel && v.fuel.refueling ? "Stop refueling" : "Refuel"}}</button>' +
+      '    <button ng-click="call(\'uiLights(\' + (!lightsOff) + \')\'); lightsOff = !lightsOff" style="width:100%;">' +
+      '      {{lightsOff ? "Lights back on" : "Kill lights"}}</button>' +
+      '    <div ng-repeat="m in v.messages.slice(-3)" style="font-size:11px;color:#ffe082;">{{m.text}}</div>' +
       '    <div ng-if="v.preset === \'Arcade\'" style="margin-top:4px;">Slots: ' +
       '      <span ng-repeat="n in [1,2,3]"><button ng-click="call(\'uiSaveSlot(\' + n + \')\')">Save {{n}}</button>' +
       '      <button ng-click="call(\'uiLoadSlot(\' + n + \')\')">Load {{n}}</button></span></div>' +
@@ -38,6 +41,9 @@ angular.module('beamng.apps')
       '    <label>Start time <input ng-model="form.startTime" placeholder="HH:MM" style="width:60px;"/></label><br/>' +
       '    <label>Planned avg mph <input type="number" ng-model="form.avgMph" style="width:60px;"/></label><br/>' +
       '    <label><input type="checkbox" ng-model="form.aggressivePolice"/> Aggressive police</label><br/>' +
+      '    <div style="margin-top:4px;font-weight:bold;">Countermeasures (locked at launch)</div>' +
+      '    <label ng-repeat="c in gear" style="display:block;font-size:11px;">' +
+      '      <input type="checkbox" ng-model="c.on"/> {{c.name}} ({{c.kg}} kg{{c.roof ? ", roof" : ""}})</label>' +
       '    <button ng-click="start()" style="width:100%;margin-top:4px;">Stage run here</button>' +
       '    <div style="font-size:11px;opacity:0.8;">Drive to the start zone first (or use the Debug app). ' +
       '      The clock starts when you leave the zone.</div>' +
@@ -54,7 +60,19 @@ angular.module('beamng.apps')
         startDate: today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2)
       };
       scope.active = function () { return scope.v.status === 'staged' || scope.v.status === 'running'; };
-      scope.start = function () { lua('cannonball_main.uiNewRun(' + luaStr(JSON.stringify(scope.form)) + ')'); };
+      scope.gear = [
+        { id: 'radar_detector', name: 'Radar detector', kg: 0.3 }, { id: 'laser_detector', name: 'Laser detector', kg: 0.4 },
+        { id: 'laser_jammer', name: 'Laser jammer', kg: 1.2 }, { id: 'scanner', name: 'Police scanner', kg: 0.8 },
+        { id: 'aircraft_tracker', name: 'Aircraft tracker', kg: 0.5 }, { id: 'cb_radio', name: 'CB radio', kg: 1.5, roof: true },
+        { id: 'light_kill', name: 'Light kill switches', kg: 0.2 }, { id: 'plate_cover', name: 'Plate cover', kg: 0.3 },
+        { id: 'thermal_front', name: 'Thermal camera (front)', kg: 1.5 }, { id: 'night_vision', name: 'Night vision', kg: 1.0 },
+        { id: 'spotter', name: 'Spotter binoculars', kg: 0.6 }
+      ];
+      scope.start = function () {
+        var f = angular.copy(scope.form);
+        f.countermeasures = scope.gear.filter(function (c) { return c.on; }).map(function (c) { return c.id; });
+        lua('cannonball_main.uiNewRun(' + luaStr(JSON.stringify(f)) + ')');
+      };
       scope.cont = function () { lua('cannonball_main.uiContinue()'); };
       scope.abandon = function () { lua('cannonball_main.uiAbandon()'); };
       scope.gps = function () { lua('cannonball_main.uiSetGps()'); };

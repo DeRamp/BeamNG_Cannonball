@@ -18,10 +18,15 @@ local fuel = require("cannonball/core/fuel")
 local repair = require("cannonball/core/repair")
 local telemetry = require("cannonball/core/telemetry")
 local lockouts = require("cannonball/core/lockouts")
+local police = require("cannonball/core/police")
+local weather = require("cannonball/core/weather")
+local countermeasures = require("cannonball/core/countermeasures")
 
 -- Systems in tick order (M3). Later milestones register theirs too.
 runCore.registerSystem("fuel", fuel)
 runCore.registerSystem("repair", repair)
+runCore.registerSystem("weather", weather)
+runCore.registerSystem("police", police)
 runCore.registerSystem("telemetry", telemetry)
 
 local M = {}
@@ -258,6 +263,10 @@ function M.newRun(opts)
     meta = { modListHash = world.modListHash },
   })
   if not run then return nil, why end
+  local gear = opts and opts.countermeasures or {}
+  local okGear, gearErrs = countermeasures.validate(gear)
+  if not okGear then return nil, table.concat(gearErrs, "; ") end
+  run.countermeasures = gear
   run.lockBase = lockouts.baseline(world)
   run.violations = {}
   S.run = run
@@ -349,6 +358,9 @@ local function describe(ev)
     if ev.outcome == "end" then return "Out of fuel. Iron Man: the run is over." end
     return string.format("Out of fuel. Towed %.1f miles back to %s.", ev.towMiles or 0, tostring(ev.to))
   end
+  if ev.type == "arrested" then
+    return ev.outcome == "end" and "Arrested. Iron Man: the run is over." or "Arrested. The time penalty is added."
+  end
   if ev.type == "repair_done" then return "Repair done. Drive on." end
   if ev.type == "refuel_done" then return "Tank full." end
   if ev.type == "crash" then return "Crash. Stop and press Repair when you're ready." end
@@ -357,6 +369,8 @@ local function describe(ev)
 end
 
 M.IMPORTANT = {
+  police_stop = true, ticket = true, ticket_done = true, pursuit_started = true, escaped = true, arrested = true,
+  scanner = true,
   out_of_fuel = true, repair_done = true, refuel_done = true, crash = true, fuel_anomaly = true, lockout = true,
   repair_started = true,
   started = true, checkpoint = true, area = true, run_finished = true, run_ended = true, penalty = true,
@@ -370,6 +384,15 @@ function M.sample()
   if type(pose) ~= "table" or pose.camera then return nil end
   local s = { lat = pose.lat, lon = pose.lon, speed = pose.speed or 0, heading = pose.heading, alt = pose.alt }
   s.state = S.lastState
+  s.limitMs = M.env.earth.speedLimit()
+  s.wx = S.lastWeather
+  local run = S.run
+  if run and run.clock then
+    local lt = clock.localTimeAt(run.clock, M.env.now(), s.state, s.lon)
+    s.localHours = lt.hours
+    s.night = lt.hours < 6 or lt.hours >= 20
+  end
+  s.lightsOff = S.lightsOff
   local veh = M.env.vehicle()
   if type(veh) == "table" then for k, v in pairs(veh) do s[k] = v end end
   return s
@@ -399,6 +422,15 @@ function M.view()
   v.board = M.board()
   v.preset = run.rules and rules.LABELS[run.rules.preset]
   v.violations = run.violations and #run.violations or 0
+  local pv = police.view(run)
+  if pv then
+    v.heat = pv.heat
+    v.pursuit = pv.pursuit
+    v.policeStop = pv.stop
+    v.detector = pv.detector
+    v.messages = pv.messages
+  end
+  v.weather = run.sys.weather and run.sys.weather.text
   for _, fn in ipairs(M.viewExtras) do pcall(fn, v, run, now) end
   return v
 end
@@ -414,11 +446,13 @@ function M.tick(dtReal)
   if S.stateAcc >= M.STATE_EVERY or not S.lastState then
     S.stateAcc = 0
     S.lastState = M.env.earth.stateCode() or S.lastState
+    S.lastWeather = M.env.earth.weather() or S.lastWeather
   end
   if M.env.earth.rebasing() then return {} end
   local sample = M.sample()
   if sample then
-    sample.reason = repair.reason(run) or (run.sys.fuel and run.sys.fuel.refueling and "fuel") or sample.reason
+    sample.reason = repair.reason(run) or police.reason(run) or (run.sys.fuel and run.sys.fuel.refueling and "fuel")
+      or sample.reason
     S.lastSample = sample
   end
   local events = runCore.tick(run, now, dtReal, sample)
@@ -628,6 +662,15 @@ function M.uiAbandon() M.abandon(); M.env.ui("CannonballState", M.view()) end
 function M.uiRefresh() M.env.ui("CannonballState", M.view()) end
 function M.uiSetGps() M.setGps(S.legIndex) end
 function M.uiRepair() M.requestRepair() end
+-- Light kill switches (needs the part): lights off at night is harder to see, riskier if seen.
+function M.uiLights(off)
+  local run = S.run
+  if off and not (run and police.gear(run).light_kill) then notify("No light kill switches fitted.") return end
+  S.lightsOff = off and true or nil
+  local getVeh = g("getPlayerVehicle")
+  local veh = type(getVeh) == "function" and getVeh(0)
+  if veh then pcall(function() veh:queueLuaCommand("electrics.setLightsState(" .. (off and 0 or 1) .. ")") end) end
+end
 function M.uiRefuel() M.requestRefuel() end
 function M.uiStopRefuel() if S.run then fuel.stopRefuel(S.run) end end
 function M.uiSaveSlot(n) local ok, why = M.saveSlot(n) notify(ok and ("Saved to slot " .. n) or why) end
@@ -637,7 +680,7 @@ function M.uiLoadSlot(n) local ok, why = M.loadSlot(n) notify(ok and ("Loaded sl
 function M._reset()
   S.run = nil; S.acc = 0; S.uiAcc = 0; S.saveAcc = 0; S.stateAcc = 0; S.todAcc = 0; S.geoAcc = 0
   S.legIndex = 1; S.legs = nil; S.geometryVersion = nil; S.lastState = nil; S.toasts = {}; S.listeners = {}
-  S.lastSample = nil
+  S.lastSample = nil; S.lightsOff = nil; S.lastWeather = nil
 end
 
 return M

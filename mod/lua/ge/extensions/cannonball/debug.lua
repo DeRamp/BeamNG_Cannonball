@@ -178,6 +178,31 @@ function M.stationHere()
   return true
 end
 
+-- Police -------------------------------------------------------------------------------
+
+-- Put a speed trap 400 m ahead of the car (kind: radar_K, radar_Ka, laser, aircraft, patrol).
+function M.trapAhead(kind)
+  local run = needRun(); if not run or not run.sys.police then return false end
+  local pose = main().env.earth.pose()
+  if not pose then say("no car pose"); return false end
+  taint(run, "trap ahead " .. tostring(kind))
+  local police = require("cannonball/core/police")
+  local p = geo.offset(pose, pose.heading or 0, 400)
+  local s = run.sys.police
+  s.traps[#s.traps + 1] = { id = s.nextId, kind = kind or "radar_K", lat = p.lat, lon = p.lon,
+    range = police.RANGE[kind or "radar_K"], state = run.state }
+  s.nextId = s.nextId + 1
+  say(tostring(kind) .. " trap 400 m ahead")
+  return true
+end
+
+function M.addHeat(n)
+  local run = needRun(); if not run or not run.sys.police then return false end
+  taint(run, "heat " .. tostring(n))
+  require("cannonball/core/police").addHeat(run, run.state or "?", tonumber(n) or 50)
+  return true
+end
+
 -- Dump the run state to the clipboard and the log.
 function M.dump()
   local run = main().currentRun()
@@ -198,6 +223,10 @@ M.buttons = {
   { label = "Fill tank", cmd = "cannonball_debug.setFuel(999)" },
   { label = "Kill engine", cmd = "cannonball_debug.killEngine()" },
   { label = "Gas station here", cmd = "cannonball_debug.stationHere()" },
+  { label = "Radar trap ahead", cmd = "cannonball_debug.trapAhead('radar_K')" },
+  { label = "Laser trap ahead", cmd = "cannonball_debug.trapAhead('laser')" },
+  { label = "Aircraft zone ahead", cmd = "cannonball_debug.trapAhead('aircraft')" },
+  { label = "Heat +50", cmd = "cannonball_debug.addHeat(50)" },
 }
 function M.addButton(label, cmd)
   for _, b in ipairs(M.buttons) do if b.label == label then b.cmd = cmd return end end
