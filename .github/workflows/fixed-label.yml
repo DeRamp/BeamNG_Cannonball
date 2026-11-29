@@ -1,0 +1,28 @@
+# When a PR that says "Fixes #N" is merged, mark issue N as fixed-awaiting-release
+# and drop claude-fixing / needs-triage. GitHub closes the issue itself.
+name: Mark fixed issues
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  issues: write
+  pull-requests: read
+
+jobs:
+  label:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Relabel linked issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          nums=$(printf '%s' "$PR_BODY" | grep -oiE '(fix(es|ed)?|close[sd]?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+' | sort -u || true)
+          for n in $nums; do
+            gh issue edit "$n" --repo "$GITHUB_REPOSITORY" \
+              --add-label fixed-awaiting-release \
+              --remove-label claude-fixing --remove-label needs-triage || true
+          done

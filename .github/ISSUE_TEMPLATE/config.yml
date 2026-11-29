@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Filing as an agent (API or MCP)
+    url: https://github.com/DeRamp/BeamNG_Cannonball/blob/main/FEEDBACK.md
+    about: Bots and AI agents file through the API with the from-agent label. See FEEDBACK.md.
