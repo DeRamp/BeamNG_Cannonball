@@ -55,7 +55,7 @@ function T.continue_after_closing_counts_time_away()
   H.eq(away, 8 * 3600)
   H.truthy(main2.view().elapsed >= 8 * 3600)
   H.truthy(#earth2.gpsCalls >= 1, "GPS set again")
-  H.has(earth2.notes[#earth2.notes], "away 8 h")
+  H.has(table.concat(earth2.notes, "\n"), "away 8 h")
 end
 
 function T.arrival_advances_legs()

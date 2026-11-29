@@ -21,12 +21,16 @@ local lockouts = require("cannonball/core/lockouts")
 local police = require("cannonball/core/police")
 local weather = require("cannonball/core/weather")
 local countermeasures = require("cannonball/core/countermeasures")
+local splits = require("cannonball/core/splits")
+local records = require("cannonball/core/records")
+local ghost = require("cannonball/core/ghost")
 
 -- Systems in tick order (M3). Later milestones register theirs too.
 runCore.registerSystem("fuel", fuel)
 runCore.registerSystem("repair", repair)
 runCore.registerSystem("weather", weather)
 runCore.registerSystem("police", police)
+runCore.registerSystem("splits", splits)
 runCore.registerSystem("telemetry", telemetry)
 
 local M = {}
@@ -90,6 +94,8 @@ M.env = {
 }
 
 M.settings = {
+  ghost = false, -- optional 10 Hz pose ghost (GDD 9.6), off by default
+  splitColumns = { "time", "distance", "average", "top", "stops" },
   syncTimeOfDay = true,
   units = "mph",
 }
@@ -127,6 +133,10 @@ function M.save()
   local ok = M.env.storage.writeJson(runDir(run.id) .. "/snapshot.json", run)
   run.route.geometry = geom
   M.env.storage.writeJson(M.env.storage.ROOT .. "/current.json", { id = run.id, active = runCore.isActive(run) })
+  if S.ghost and S.ghost.n > 0 then
+    M.env.storage.write(string.format("%s/ghost_%d.txt", runDir(run.id), run.clock and run.clock.sessions or 1),
+      ghost.encode(S.ghost))
+  end
   return ok
 end
 
@@ -391,6 +401,7 @@ function M.sample()
     local lt = clock.localTimeAt(run.clock, M.env.now(), s.state, s.lon)
     s.localHours = lt.hours
     s.night = lt.hours < 6 or lt.hours >= 20
+    s.localDate = lt.date
   end
   s.lightsOff = S.lightsOff
   local veh = M.env.vehicle()
@@ -431,8 +442,91 @@ function M.view()
     v.messages = pv.messages
   end
   v.weather = run.sys.weather and run.sys.weather.text
+  M.addMarkers(v, run)
   for _, fn in ipairs(M.viewExtras) do pcall(fn, v, run, now) end
   return v
+end
+
+-- Record and past-run markers (GDD 9.4).
+function M.addMarkers(v, run)
+  if not run.clock or not v.projectedTotal then return end
+  local tr = run.route.geometryComplete and runCore.tracker(run)
+  local length = tr and tr.total or routeCore.plannedLength(run.route)
+  local me = { elapsed = v.elapsed, routeLength = length, done = run.stats.distance, projectedTotal = v.projectedTotal }
+  local list = {}
+  if run.route.challenge.records then
+    for _, m in ipairs(records.markers(me)) do list[#list + 1] = m end
+  end
+  for _, pr in ipairs(S.pastRuns or {}) do
+    if pr.challengeId == run.challengeId then list[#list + 1] = records.runMarker(pr.label, pr.trace, pr.time, me) end
+  end
+  table.sort(list, function(a, b) return math.abs(a.gap or 1e12) < math.abs(b.gap or 1e12) end)
+  v.markers = {}
+  for i = 1, math.min(6, #list) do v.markers[i] = list[i] end
+  v.marker = records.callout(list)
+  if v.paceEstimate then return end -- no callouts on the early estimate
+  run.meta.beaten = run.meta.beaten or {}
+  for _, m in ipairs(records.newlyBeaten(list, run.meta.beaten)) do
+    notify("Projected to beat " .. m.label .. "!")
+  end
+end
+
+-- Splits table for the splits app.
+function M.splits(dim, columns)
+  if not S.run then return {} end
+  return splits.table(S.run, dim or "state", columns or M.settings.splitColumns)
+end
+
+function M.uiSplits(dim)
+  M.env.ui("CannonballSplits", { dim = dim or "state", columns = M.settings.splitColumns,
+    rows = M.splits(dim or "state") })
+end
+
+-- Read a run's telemetry blocks back from disk, in order.
+function M.readTelemetry(id)
+  local st = M.env.storage
+  local blocks = {}
+  local n = 0
+  while true do
+    local b = st.readJson(string.format("%s/telemetry/%06d.json", st.runDir(id), n))
+    if not b then break end
+    blocks[#blocks + 1] = b
+    n = n + 1
+  end
+  return blocks
+end
+
+-- A small summary of a finished or ended run (for markers and the runs list).
+function M.writeSummary(run)
+  M.writeTelemetry()
+  local rows = {}
+  for _, b in ipairs(M.readTelemetry(run.id)) do
+    for _, r in ipairs(b.rows or {}) do rows[#rows + 1] = r end
+  end
+  local trace = #rows > 0 and records.trace(rows, run.clock and run.clock.startedAt) or {}
+  local sum = {
+    id = run.id, status = run.status, time = run.finalTime, challengeId = run.challengeId, routeId = run.routeId,
+    name = run.route.name, preset = run.rules and run.rules.preset, board = M.board(),
+    date = run.startedAt and timeutil.fields(run.startedAt) and string.format("%04d-%02d-%02d",
+      timeutil.fields(run.startedAt).year, timeutil.fields(run.startedAt).month, timeutil.fields(run.startedAt).day),
+    miles = require("cannonball/core/geo").miles(run.stats.distance), trace = trace,
+  }
+  M.env.storage.writeJson(runDir(run.id) .. "/summary.json", sum)
+  return sum
+end
+
+-- Past finished runs of the same challenge, as markers (personal bests).
+function M.loadPastRuns()
+  S.pastRuns = {}
+  local st = M.env.storage
+  for _, id in ipairs(st.list(st.ROOT .. "/runs")) do
+    local sum = st.readJson(st.runDir(id) .. "/summary.json")
+    if sum and sum.status == "finished" and sum.trace then
+      S.pastRuns[#S.pastRuns + 1] = { label = "You, " .. tostring(sum.date or id), trace = sum.trace,
+        time = sum.time, challengeId = sum.challengeId }
+    end
+  end
+  return S.pastRuns
 end
 
 -- Other extensions add HUD fields: fn(view, run, now).
@@ -460,8 +554,11 @@ function M.tick(dtReal)
   M.applyActions()
   local saveNow = false
   for _, ev in ipairs(events) do
-    if ev.type == "run_finished" or ev.type == "run_ended" then telemetry.flush(run, now) end
     appendEvent(ev)
+    if ev.type == "run_finished" or ev.type == "run_ended" then
+      telemetry.flush(run, now)
+      pcall(M.writeSummary, run)
+    end
     if M.IMPORTANT[ev.type] then saveNow = true end
     local text = describe(ev)
     if text and M.IMPORTANT[ev.type] and ev.type ~= "state_changed" then notify(text) end
@@ -604,6 +701,18 @@ end
 
 function M.onUpdate(dtReal)
   dtReal = dtReal or 0
+  if M.settings.ghost and S.run and S.run.status == "running" then
+    S.ghostAcc = (S.ghostAcc or 0) + dtReal
+    if S.ghostAcc >= 1 / ghost.HZ then
+      S.ghostAcc = 0
+      local p = M.env.earth.pose()
+      if p and not p.camera then
+        S.ghost = S.ghost or ghost.new()
+        ghost.add(S.ghost, { t = M.env.now() + (S.subSecond or 0), lat = p.lat, lon = p.lon, speed = p.speed,
+          heading = p.heading })
+      end
+    end
+  end
   S.acc = S.acc + dtReal
   if S.acc >= 1 / M.TICK_HZ then
     local dt = S.acc
@@ -632,6 +741,7 @@ function M.onBeamNGEarthWorldReady()
 end
 
 function M.onExtensionLoaded()
+  pcall(M.loadPastRuns)
   local ok, run = pcall(M.continueRun)
   if ok and run then M.env.log("I", "resumed run " .. tostring(run.id)) end
 end
@@ -680,7 +790,7 @@ function M.uiLoadSlot(n) local ok, why = M.loadSlot(n) notify(ok and ("Loaded sl
 function M._reset()
   S.run = nil; S.acc = 0; S.uiAcc = 0; S.saveAcc = 0; S.stateAcc = 0; S.todAcc = 0; S.geoAcc = 0
   S.legIndex = 1; S.legs = nil; S.geometryVersion = nil; S.lastState = nil; S.toasts = {}; S.listeners = {}
-  S.lastSample = nil; S.lightsOff = nil; S.lastWeather = nil
+  S.lastSample = nil; S.lightsOff = nil; S.lastWeather = nil; S.pastRuns = nil; S.ghost = nil
 end
 
 return M
