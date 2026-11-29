@@ -167,7 +167,7 @@ Any change to a preset marks the run "Custom" (unranked).
 ### 5.3 Car rules and classes
 
 - Before the run, the player can build and tune their car freely in the normal BeamNG garage.
-- **Ranked class:** stock BeamNG vehicles and stock parts only. Checked by comparing every part and its source against the base game's file list. Any modded part, vehicle or config file from a mod drops the run to Open.
+- **Ranked class:** stock BeamNG vehicles and stock parts only, plus this mod's own countermeasure parts (section 7.3). Checked by comparing every part and its source against the base game's file list. Any modded part, vehicle or config file from a mod drops the run to Open.
 - **Open class:** anything goes, including modded cars and parts.
 - The car's config is fingerprinted (a hash of the part tree and tuning values) and stored with the run.
 - **After launch:** no part changes. Tuning changes are allowed only where a real driver could do them at a stop (tire pressures). Mid-run car swaps follow the preset (section 5.2).
@@ -270,7 +270,7 @@ Both driver and co-driver can use all of these. Solo players get them too, opera
 
 Countermeasures are **always allowed, in every state and every preset**. It's a Cannonball; the law isn't part of the rules. Getting stopped with them costs no extra time.
 
-**Countermeasure kit.** Before the run, the player picks a kit in the garage. Kit items are mod equipment, not vehicle parts, so they're allowed in Ranked class too. Each item has a power or space cost, so you can't take everything. For example, the roof-mounted items add drag.
+**Countermeasures are car parts.** Every item below is installed in BeamNG's normal car customization (parts) menu before the run, in a "Cannonball" parts category, just like any other part. They have real weight and mounting spots, and roof-mounted items add drag, so you can't take everything without a cost. Countermeasure parts from this mod are the one exception to the stock-only rule, so they're allowed in Ranked class (section 5.3). Like any part, they can't be changed after launch.
 
 **Detection**
 - **Radar detector:** alerts on X, K and Ka bands at range, with realistic false alerts (automatic doors, other cars' blind spot sensors). Options: GPS lockouts that learn and mute false alerts you've passed before, and arrow direction (front or rear).
