@@ -1,0 +1,45 @@
+name: Suggestion
+description: An idea or a change you'd like to see.
+title: "[Idea] "
+labels: ["suggestion", "needs-triage", "from-player"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Suggestions are read and approved by the maintainer before anyone works on them.
+  - type: input
+    id: reporter
+    attributes:
+      label: Reporter
+      description: Your name or handle, so we can credit you.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happens now
+      description: How does the mod behave today, or what's missing?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you'd like instead
+      description: Describe the change and why it would make runs better.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Where it applies
+      description: Steps or situations where you'd notice the change (route, preset, multiplayer, menus...).
+  - type: input
+    id: mod-version
+    attributes:
+      label: Mod version
+      placeholder: "e.g. 0.1.0"
+  - type: input
+    id: game-version
+    attributes:
+      label: BeamNG.drive version
+      placeholder: "e.g. 0.36.4"

@@ -1,0 +1,15 @@
+{
+  "name": "Cannonball: Report a bug",
+  "author": "BeamNG Cannonball",
+  "version": "0.0.1",
+  "description": "Opens a prefilled GitHub bug report with the mod version, map, vehicle and recent log lines.",
+  "directive": "cannonball-report",
+  "domElement": "<cannonball-report></cannonball-report>",
+  "css": {
+    "width": "170px",
+    "height": "60px",
+    "top": "10px",
+    "right": "10px"
+  },
+  "types": ["ui.apps.categories.debug"]
+}

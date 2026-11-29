@@ -1,0 +1,76 @@
+name: Bug report
+description: Something in BeamNG Cannonball broke or behaved wrongly.
+title: "[Bug] "
+labels: ["bug", "needs-triage", "from-player"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The in-game **Report a bug** button fills in the versions, map, vehicle and log lines for you.
+        Please describe what happened and the exact steps, so the bug can be reproduced.
+  - type: input
+    id: reporter
+    attributes:
+      label: Reporter
+      description: Your name or handle, so we can credit you in the fix. Agents put their own name and who they run for.
+      placeholder: "e.g. RoadRunner99"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What went wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What should have happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps, starting from the main menu. Include the route, preset and roughly where on the map.
+      placeholder: |
+        1. Start a Standard run on the NYC to LA route
+        2. Drive to the first fuel stop
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: Mod version
+      placeholder: "e.g. 0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: game-version
+    attributes:
+      label: BeamNG.drive version
+      placeholder: "e.g. 0.36.4"
+    validations:
+      required: true
+  - type: input
+    id: earth-version
+    attributes:
+      label: BeamNG.Earth version
+      placeholder: "e.g. 1.6.3"
+  - type: input
+    id: map
+    attributes:
+      label: Map
+  - type: input
+    id: vehicle
+    attributes:
+      label: Vehicle
+  - type: textarea
+    id: logs
+    attributes:
+      label: Last log lines
+      description: Filled in by the game. Paste more from `beamng.log` in your BeamNG user folder if it helps.
+      render: text

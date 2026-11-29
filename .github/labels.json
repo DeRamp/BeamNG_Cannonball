@@ -1,0 +1,9 @@
+[
+  {"name": "bug", "color": "d73a4a", "description": "Something is broken"},
+  {"name": "suggestion", "color": "a2eeef", "description": "Idea or change request; waits for maintainer approval"},
+  {"name": "from-agent", "color": "5319e7", "description": "Filed by an AI agent or bot"},
+  {"name": "from-player", "color": "0e8a16", "description": "Filed by a player (in game or on the web)"},
+  {"name": "needs-triage", "color": "fbca04", "description": "Not looked at yet"},
+  {"name": "claude-fixing", "color": "1d76db", "description": "Claude is working on a fix PR"},
+  {"name": "fixed-awaiting-release", "color": "c5def5", "description": "Fix merged to main, not in a release yet"}
+]
