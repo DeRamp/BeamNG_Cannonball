@@ -12,7 +12,15 @@ angular.module('beamng.apps')
       '  <div ng-if="active()">' +
       '    <div>Run: {{v.name}} ({{v.status}})</div>' +
       '    <div>Leg {{v.leg}} of {{v.legs}}</div>' +
+      '    <div ng-if="v.preset">Rules: {{v.preset}}<span ng-if="v.board"> &middot; {{v.board.board}}</span></div>' +
+      '    <div ng-if="v.board && v.board.reasons.length" style="font-size:11px;opacity:0.8;">{{v.board.reasons.join(", ")}}</div>' +
       '    <button ng-click="gps()" style="width:100%;margin-top:4px;">Set GPS for this leg</button>' +
+      '    <button ng-click="call(\'uiRepair()\')" style="width:49%;margin-top:4px;">Repair / tow</button>' +
+      '    <button ng-click="call(v.fuel && v.fuel.refueling ? \'uiStopRefuel()\' : \'uiRefuel()\')" style="width:49%;">' +
+      '      {{v.fuel && v.fuel.refueling ? "Stop refueling" : "Refuel"}}</button>' +
+      '    <div ng-if="v.preset === \'Arcade\'" style="margin-top:4px;">Slots: ' +
+      '      <span ng-repeat="n in [1,2,3]"><button ng-click="call(\'uiSaveSlot(\' + n + \')\')">Save {{n}}</button>' +
+      '      <button ng-click="call(\'uiLoadSlot(\' + n + \')\')">Load {{n}}</button></span></div>' +
       '    <button ng-click="abandon()" style="width:100%;margin-top:4px;">Abandon run</button>' +
       '  </div>' +
       '  <div ng-if="!active()">' +
@@ -50,6 +58,7 @@ angular.module('beamng.apps')
       scope.cont = function () { lua('cannonball_main.uiContinue()'); };
       scope.abandon = function () { lua('cannonball_main.uiAbandon()'); };
       scope.gps = function () { lua('cannonball_main.uiSetGps()'); };
+      scope.call = function (fn) { lua('cannonball_main.' + fn); };
       scope.$on('CannonballState', function (event, data) {
         scope.$evalAsync(function () { scope.v = data || {}; });
       });

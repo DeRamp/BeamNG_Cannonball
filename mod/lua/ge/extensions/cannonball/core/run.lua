@@ -14,7 +14,11 @@
 --   sys.init(run, opts)                    when a run is created
 --   sys.tick(run, now, dt, sample, emit)    every tick while running
 --   sys.restore(run)                        after a run is loaded from a save
+--   sys.onEvent(run, ev)                    every event raised in a tick
 -- and keeps its own state in run.sys[name].
+--
+-- Systems ask the game to do things (set fuel, repair, teleport) by queueing
+-- actions with M.queueAction(run, action); the game side drains run.actions.
 
 local clock = require("cannonball/core/clock")
 local challenge = require("cannonball/core/challenge")
@@ -68,6 +72,8 @@ function M.create(r, opts)
     pos = nil,
     state = nil,          -- current US state code
     modVersion = opts.modVersion,
+    rules = opts.rules,
+    actions = {},
     car = opts.car,
     meta = opts.meta or {},
     sys = {},
@@ -109,6 +115,18 @@ function M.addPenalty(run, reason, seconds, now, emit)
   return ev
 end
 
+function M.queueAction(run, action)
+  run.actions = run.actions or {}
+  run.actions[#run.actions + 1] = action
+end
+
+-- Take the queued actions (the game side applies them).
+function M.takeActions(run)
+  local a = run.actions or {}
+  run.actions = {}
+  return a
+end
+
 function M.endRun(run, why, now)
   if not M.isActive(run) then return nil end
   run.status = "ended"
@@ -135,6 +153,10 @@ function M.tick(run, now, dtReal, sample)
     ev.t = ev.t or now
     events[#events + 1] = ev
     pushLog(run, ev)
+    for _, name in ipairs(order) do
+      local s = systems[name]
+      if s.onEvent then s.onEvent(run, ev) end
+    end
   end
   if not M.isActive(run) then return events end
   sample = sample or {}

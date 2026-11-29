@@ -140,6 +140,44 @@ function M.endRun(reason)
   return true
 end
 
+-- Vehicle state ------------------------------------------------------------------------
+
+local function vehicleCmd(cmd)
+  local getVeh = g("getPlayerVehicle")
+  local veh = type(getVeh) == "function" and getVeh(0) or (g("be") and g("be"):getPlayerVehicle(0))
+  if veh then veh:queueLuaCommand(cmd) return true end
+  say("no player vehicle")
+  return false
+end
+
+-- Set the tank to `litres` (999 = full). Marks the run DEBUG.
+function M.setFuel(litres)
+  local run = main().currentRun()
+  if run then
+    taint(run, "set fuel " .. tostring(litres))
+    if run.sys.fuel then run.sys.fuel.skipDelta = 4 end
+  end
+  local cap = run and run.sys.fuel and run.sys.fuel.capacity or 999
+  return vehicleCmd(string.format("extensions.load('cannonball_vehicle'); cannonball_vehicle.setFuel(%f)",
+    math.min(tonumber(litres) or 0, cap)))
+end
+
+function M.killEngine()
+  local run = main().currentRun()
+  if run then taint(run, "kill engine") end
+  return vehicleCmd("local e = powertrain.getDevicesByCategory('engine')[1]; if e and e.disable then e:disable() end")
+end
+
+-- Pretend there's a gas station where the car is (to test refueling anywhere).
+function M.stationHere()
+  local run = needRun(); if not run or not run.pos then return false end
+  taint(run, "station here")
+  require("cannonball/core/fuel").addStations(run, { { name = "Debug station", lat = run.pos.lat, lon = run.pos.lon,
+    id = "debug-" .. tostring(main().env.now()) } })
+  say("debug gas station added here")
+  return true
+end
+
 -- Dump the run state to the clipboard and the log.
 function M.dump()
   local run = main().currentRun()
@@ -155,7 +193,12 @@ function M.dump()
 end
 
 -- Extra buttons for the debug app, added by other extensions.
-M.buttons = {}
+M.buttons = {
+  { label = "Empty tank", cmd = "cannonball_debug.setFuel(0.1)" },
+  { label = "Fill tank", cmd = "cannonball_debug.setFuel(999)" },
+  { label = "Kill engine", cmd = "cannonball_debug.killEngine()" },
+  { label = "Gas station here", cmd = "cannonball_debug.stationHere()" },
+}
 function M.addButton(label, cmd)
   for _, b in ipairs(M.buttons) do if b.label == label then b.cmd = cmd return end end
   M.buttons[#M.buttons + 1] = { label = label, cmd = cmd }

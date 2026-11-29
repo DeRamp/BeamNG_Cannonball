@@ -2,6 +2,7 @@
 -- Order matters a little: main first, so the others can find it.
 local names = {
   "cannonball_main",
+  "cannonball_vehicles",
   "cannonball_debug",
   "cannonball_prep",
   "cannonball_report",
