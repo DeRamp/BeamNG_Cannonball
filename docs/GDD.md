@@ -1,6 +1,6 @@
 # BeamNG Cannonball: Game Design Document
 
-**Status:** Draft v0.2 (2026-11-29)
+**Status:** Draft v0.3 (2026-11-29)
 **Owner:** Aidan (DeRamp)
 **Target:** BeamNG.drive 0.40.x, running on top of BeamNG.Earth (TecnaGamer) as an add-on
 **Release plan:** solo hobby project, public release on the BeamNG repo when ready
@@ -23,7 +23,7 @@ The only reason you should ever crash is your own driving. Before a run starts, 
 
 ### Classic route (default)
 
-Red Ball Garage, Manhattan, NY to the Portofino Hotel, Redondo Beach, CA: roughly 2,800 miles. Players can build any other route in the route editor (section 8).
+Red Ball Garage, Manhattan, NY to the Portofino Hotel, Redondo Beach, CA: roughly 2,800 miles. Players can take any roads between the two, and can build other challenges, such as C2C2C or every-state runs, in the route editor (section 8).
 
 ---
 
@@ -179,7 +179,7 @@ Once the run starts, these are disabled or flag the run:
 - Spawning or swapping vehicles (except where the preset allows it).
 - Changing traffic density, police settings, weather or time of day.
 - Loading new mods or turning mods on or off (mod list hash is checked on each session start).
-- Changing the route.
+- Changing the challenge. (You can still leave your planned route while driving; see section 8.3.)
 
 Honest caveat: a single-player PC mod can't be fully cheat-proof. The goal is to make cheating deliberate and detectable, not impossible (section 10).
 
@@ -312,15 +312,48 @@ Based on the idea of the "slow auto repair" mod: after a crash you have to wait 
 
 ---
 
-## 8. Route editor
+## 8. Route editor and challenges
 
-- **Start and finish:** pick on the BeamNG.Earth world map or by address search.
-- **Waypoints:** drag to adjust the route, add required checkpoints, mark "must use" or "avoid" roads.
-- **Routing:** uses BeamNG.Earth's navgraph and `gpsSet()`. Long routes are split into legs between waypoints, so the router never has to solve the whole country in one go. This is where the "minor tweaks to GPS routing" happen: leg splitting, preferring interstates, and avoiding roads the validator flagged.
-- **Stats preview:** total miles, states crossed, estimated time at a chosen average speed, fuel stops needed for the chosen car.
+The route editor separates **what you have to do** (the challenge) from **how you get there** (your route). Leaderboards rank challenges, so two players on different roads still compete on the same board.
+
+### 8.1 Challenges
+
+A challenge is the set of rules that defines a run type:
+
+- **Start point** and **finish point** (each a small zone, such as the Red Ball Garage or the Portofino Hotel).
+- Optional **required checkpoints**: places you must reach, in a fixed order or in any order.
+- Optional **required areas**: for example "enter every one of the 48 contiguous states", checked with the TIGER state boundaries.
+- Optional limits: maximum distance, and road types not allowed.
+
+Built-in challenges:
+
+| Challenge | Rules |
+|---|---|
+| **Cannonball (C2C)** | Red Ball Garage, NYC to the Portofino Hotel, Redondo Beach. Any roads. |
+| **C2C2C** | NYC to Redondo Beach and back to NYC. The turnaround point is a required checkpoint. |
+| **48 States** | Enter every contiguous state, in any order. Start and finish are the player's choice, but they are part of the challenge, so runs with the same start and finish share a board. |
+| **Reverse Cannonball** | Redondo Beach to NYC. |
+| **Custom** | Any start, finish, checkpoints and areas the player sets. Custom challenges can be shared, and anyone running the same one shares its board. |
+
+A challenge is identified by a hash of its rules (start and finish zones, checkpoints, areas, order), so the same challenge always gets the same board, wherever it came from.
+
+### 8.2 Building your route
+
+- **Start and finish** come from the challenge. For a custom challenge, pick them on the BeamNG.Earth world map or by address search.
+- **Shape the route between them, point to point:** add, drag and delete via points anywhere along the route, pick between alternatives the router suggests for each leg, and mark roads as "must use" or "avoid". Via points only guide your own route, unlike the challenge's required checkpoints.
+- **Routing:** uses BeamNG.Earth's navgraph and `gpsSet()`. Long routes are split into legs between points, so the router never has to solve the whole country in one go. This is where the "minor tweaks to GPS routing" happen: leg splitting, preferring interstates, and avoiding roads the validator flagged.
+- **Area challenges (48 States):** the editor suggests a state order and a route through them, then you adjust it. It shows which states the current route covers and which are still missing.
+- **Stats preview:** total miles, states crossed, estimated time at a chosen average speed, fuel stops needed for the chosen car, and how many corridor blocks need downloading.
 - **Start time:** date and time picker (section 5.1).
-- **Save and share:** routes are small files (a list of waypoints plus settings) that can be shared. A route's hash is part of the run record, so leaderboards compare like with like.
-- The official Cannonball route ships as a built-in, locked route for leaderboards.
+- **Save and share:** routes are small files (the challenge, the via points and settings) that can be shared. Several routes can be saved for the same challenge.
+
+### 8.3 Leaderboards and route choice
+
+- **Leaderboards are per challenge, not per route.** Any route counts on the same board as long as the challenge is the same: same start and finish, and the same checkpoints and areas if it has any.
+- The run record stores both the challenge hash (which board it goes on) and the route hash (which roads were planned), so people can see and copy the routes fast runs used.
+- **A run is valid when the telemetry shows** it left the start zone, reached every required checkpoint and area (in order, if the challenge says so), and finished in the finish zone.
+- **Leaving your planned route mid-run is allowed**, because real drivers detour around closures and police. Your route is a plan, not a rule. Roads outside the pre-cached, validated corridor stream live and haven't been checked, so the HUD warns you when you leave the corridor, and a glitch there can't be marked "game fault".
+- Ranked runs still need the planned route to be cleared by the validator before the start (section 6.3).
 
 ---
 
@@ -375,8 +408,8 @@ Pace is compared against real Cannonball history and against other players.
 | 2020 | 25:39 | Arne Toman, Doug Tabbutt, Dunadel Daryoush | Audi S6 (current accepted record) |
 
   Disputed runs are labeled as disputed. Claims shown to be false (such as the 2020 solo 25:55) are left out. The table is a data file, so it's easy to update.
-- **Historical records have no position data**, so their marker assumes an even average speed along your route (distance = their average speed x your elapsed time). This is labeled as an estimate.
-- **Leaderboard markers:** runs on the same route from the leaderboard (and your own past runs) are shown the same way, using their real 1 Hz telemetry, so the marker is where they actually were at that elapsed time. The player picks which ones to show: world best, best in class, friends, personal best, or a time just ahead of their pace.
+- **Historical records have no position data**, so their marker assumes an even average speed along your route, and only applies to the Cannonball challenge (distance = their average speed x your elapsed time). This is labeled as an estimate.
+- **Leaderboard markers:** runs of the same challenge from the leaderboard (and your own past runs) are shown the same way, using their real 1 Hz telemetry, so the marker is where they actually were at that elapsed time, even if they took different roads. The gap is shown as the difference in projected finish time, since distance left is not comparable across routes. The player picks which ones to show: world best, best in class, friends, personal best, or a time just ahead of their pace.
 - Markers show on the map and minimap, and as a list in a HUD widget sorted by gap. Far-away markers are drawn as a simple dot with a label, not a car, so they cost almost nothing.
 - Offline, the HUD uses the built-in record table and your local runs; leaderboard markers need the leaderboard service (milestone M7).
 
@@ -409,8 +442,9 @@ What we can afford to record over a ~30-hour run:
 
 ## 10. Run validation and leaderboards
 
-- **Tamper-evident log:** each telemetry block includes the hash of the block before it (a hash chain), plus the mod version, mod list hash, car fingerprint, route hash and ruleset.
-- **Plausibility checks** when a run is submitted: no impossible speeds or jumps, fuel use matches distance, clock checks passed, the route followed in order.
+- **Tamper-evident log:** each telemetry block includes the hash of the block before it (a hash chain), plus the mod version, mod list hash, car fingerprint, challenge hash, route hash and ruleset.
+- **Plausibility checks** when a run is submitted: no impossible speeds or jumps, fuel use matches distance, clock checks passed, and the start, finish and every required checkpoint and area reached (section 8.3).
+- **One board per challenge** (section 8.3), with every route choice on the same board.
 - **Classes on the board:** Ranked (stock), Open (modded), each with Standard and Iron Man tags. Custom rulesets and Arcade are unranked.
 - **Leaderboard service:** a small hosted service, later. The first public versions can just export a run file people can share.
 - Honest limits: a determined cheater on their own PC can fake a log. The board accepts that and relies on checks, replays of the telemetry and community reporting.
