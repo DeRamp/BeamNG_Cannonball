@@ -88,7 +88,7 @@ Our plan:
 
 - **The driver's client owns the car** and is the only one simulating it.
 - **The co-driver joins the same BeamMP server and spectates the driver's car** (BeamMP supports spectating other players' vehicles), so their client streams the same area.
-- **Co-driver tools run over BeamMP custom events** (`TriggerServerEvent` / `TriggerClientEvent`) through a small server plugin we write. Both players can use every co-driver tool (section 7.6).
+- **Co-driver tools run over BeamMP custom events** (`TriggerServerEvent` / `TriggerClientEvent`) through a small server plugin we write. Both players can use every co-driver tool (section 7.3).
 - **Driver swaps** move car ownership between clients. BeamMP doesn't support handing a car over directly, so a swap is: stop the car, save its full state (position, damage, fuel, parts), despawn it on one client, and respawn it on the other. This matches real life, since you have to stop to swap.
 - **Risk:** same-car play and driver swaps are still unproven on Earth. They get their own spike in milestone M5 and can slip without blocking solo play.
 
