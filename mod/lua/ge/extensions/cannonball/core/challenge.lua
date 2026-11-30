@@ -60,6 +60,15 @@ M.BUILTIN.test_bridge = {
   checkpoints = {}, ordered = true, areas = {},
 }
 
+M.BUILTIN.test_overpass = {
+  key = "test_overpass", name = "Test: I-95 overpasses", test = true,
+  description = "Fort Lee, NJ over the George Washington Bridge and through the I-95 trench in Washington Heights,"
+    .. " under a row of street overpasses, to the Bronx.",
+  start = { name = "Fort Lee, NJ", lat = 40.85118, lon = -73.97006, radius = 120 },
+  finish = { name = "Cross Bronx Expressway, Bronx, NY", lat = 40.84640, lon = -73.92160, radius = 250 },
+  checkpoints = {}, ordered = true, areas = {},
+}
+
 -- 48 States: start and finish are the player's choice and part of the challenge.
 function M.fortyEight(start, finish)
   local areas = {}

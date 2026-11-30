@@ -756,7 +756,10 @@ function M.applyOptions(values)
   if world and world.settings then
     if values.maxTraffic then world.settings.maxPool = values.maxTraffic end
     if values.manageTraffic ~= nil then world.settings.manageTraffic = values.manageTraffic end
+    if values.fixAiRoads ~= nil then world.settings.fixNavgraph = values.fixAiRoads end
+    if values.watchTraffic ~= nil then world.settings.watchTraffic = values.watchTraffic end
   end
+  if values.roadFixes ~= nil then M.settings.roadFixes = values.roadFixes end
 end
 
 function M.onBeamNGEarthAddonOptions(info)

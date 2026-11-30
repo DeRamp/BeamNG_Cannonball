@@ -35,6 +35,7 @@ angular.module('beamng.apps')
       '      <option value="reverse">Reverse Cannonball</option>' +
       '      <option value="test_city">Test: Manhattan streets (3 km)</option>' +
       '      <option value="test_bridge">Test: George Washington Bridge</option>' +
+      '      <option value="test_overpass">Test: I-95 overpasses</option>' +
       '    </select></label><br/>' +
       '    <label>Preset <select ng-model="form.preset">' +
       '      <option value="arcade">Arcade</option><option value="standard">Standard</option>' +

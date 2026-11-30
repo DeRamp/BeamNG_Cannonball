@@ -60,7 +60,10 @@ M.env = {
   delete = gameDelete,
   reloadCollision = gameReloadCollision,
   log = function(t) local l = g("log") if l then l("I", "cannonball", t) end end,
-  options = function() return { enabled = true } end,
+  options = function()
+    local m = g("cannonball_main")
+    return { enabled = not (m and m.settings and m.settings.roadFixes == false) }
+  end,
 }
 
 -- State ---------------------------------------------------------------------------------------
