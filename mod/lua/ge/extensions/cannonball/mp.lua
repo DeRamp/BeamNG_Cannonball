@@ -222,7 +222,10 @@ function M.onUpdate(dtReal)
   local speed = main()._S.lastSample and main()._S.lastSample.speed or 0
   S.lastHeading = main()._S.lastSample and main()._S.lastSample.heading or S.lastHeading
   local step = mpCore.tick(s, dtReal or 0, s.role == "driver" and speed or 0)
-  if run then run.stats.driverTime = s.driverTime end
+  if run then
+    run.stats.driverTime = s.driverTime
+    run.driver = mpCore.driverName(s)
+  end
   if step == "ready" and s.role == "driver" then handOver() end
   S.acc = S.acc + (dtReal or 0)
   if S.acc >= M.STATE_EVERY then

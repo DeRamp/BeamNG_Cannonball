@@ -1,0 +1,10 @@
+{
+  "name": "Cannonball: Splits and markers",
+  "author": "BeamNG Cannonball",
+  "version": "0.0.1",
+  "description": "Splits by state, leg, day or driver, and record and past-run markers sorted by gap.",
+  "directive": "cannonball-splits",
+  "domElement": "<cannonball-splits></cannonball-splits>",
+  "css": { "width": "360px", "height": "300px", "bottom": "10px", "left": "10px" },
+  "types": ["ui.apps.categories.gameplay"]
+}
