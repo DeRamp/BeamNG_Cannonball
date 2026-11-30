@@ -119,6 +119,9 @@ function H.freshMain()
     log = function() end,
     setTimeOfDay = function(tod) t.tod = tod end,
     vehicle = function() return t.vehicle end,
+    vehicleAction = function(a) t.actions = t.actions or {}; t.actions[#t.actions + 1] = a; return true end,
+    world = function() return t.world or {} end,
+    car = function() return t.car end,
   }
   main._reset()
   return main, earth, st, t

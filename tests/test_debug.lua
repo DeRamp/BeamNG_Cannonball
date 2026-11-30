@@ -82,7 +82,25 @@ function T.buttons()
     dbg.addButton("X", "print(1)")
     dbg.addButton("X", "print(2)")
     dbg.uiButtons()
-    H.eq(#t.lastUi.data, 1); H.eq(t.lastUi.data[1].cmd, "print(2)")
+    local n = #dbg.buttons
+    H.eq(#t.lastUi.data, n); H.eq(t.lastUi.data[n].cmd, "print(2)")
+    dbg.addButton("Y", "print(3)")
+    H.eq(#dbg.buttons, n + 1, "new labels are added, same labels replaced")
+  end)
+end
+
+function T.station_here_lets_you_refuel()
+  local dbg, main, earth, _, t = fresh()
+  with(main, function()
+    local run = assert(main.newRun({ challenge = "c2c" }))
+    dbg.teleportPastStart(100)
+    t.vehicle = { fuelL = 10, fuelCapL = 70 }
+    main.onUpdate(0.3)
+    earth.pos.speed = 0
+    main.onUpdate(0.3)
+    H.truthy(dbg.stationHere())
+    H.truthy(main.requestRefuel())
+    H.truthy(run.meta.debugUsed)
   end)
 end
 

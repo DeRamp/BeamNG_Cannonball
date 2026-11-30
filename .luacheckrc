@@ -12,3 +12,11 @@ read_globals = {
 }
 
 files["tests/"] = { globals = { "_G" } }
+
+-- Vehicle-side Lua (runs inside each car) has its own globals.
+files["mod/lua/vehicle/"] = {
+  read_globals = {
+    "energyStorage", "powertrain", "controller", "input", "beamstate", "jsonEncode", "obj",
+    "electrics", "damageTracker",
+  },
+}

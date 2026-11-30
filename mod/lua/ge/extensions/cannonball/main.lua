@@ -13,6 +13,16 @@ local challenge = require("cannonball/core/challenge")
 local clock = require("cannonball/core/clock")
 local timeutil = require("cannonball/core/timeutil")
 local states = require("cannonball/core/states")
+local rules = require("cannonball/core/rules")
+local fuel = require("cannonball/core/fuel")
+local repair = require("cannonball/core/repair")
+local telemetry = require("cannonball/core/telemetry")
+local lockouts = require("cannonball/core/lockouts")
+
+-- Systems in tick order (M3). Later milestones register theirs too.
+runCore.registerSystem("fuel", fuel)
+runCore.registerSystem("repair", repair)
+runCore.registerSystem("telemetry", telemetry)
 
 local M = {}
 
@@ -53,7 +63,25 @@ M.env = {
       end)
     end
   end,
-  vehicle = function() return nil end, -- replaced by cannonball_vehicle glue in M3
+  -- Latest vehicle report {fuelL, fuelCapL, damage, engineDead}.
+  vehicle = function()
+    local v = g("cannonball_vehicles")
+    return v and v.latest and v.latest() or nil
+  end,
+  -- Apply a vehicle action (setFuel, repair, freeze). Returns true if handled.
+  vehicleAction = function(a)
+    local v = g("cannonball_vehicles")
+    return v and v.apply and v.apply(a) or false
+  end,
+  -- What the lockouts look at; nil fields are simply not checked.
+  world = function()
+    local v = g("cannonball_vehicles")
+    return v and v.world and v.world() or {}
+  end,
+  car = function()
+    local v = g("cannonball_vehicles")
+    return v and v.carFingerprint and v.carFingerprint() or nil
+  end,
 }
 
 M.settings = {
@@ -88,9 +116,22 @@ function M.save()
   local run = S.run
   if not run then return false end
   run.savedAt = M.env.now()
+  M.writeTelemetry()
+  local geom = run.route.geometry
+  if run.route.geometryComplete then run.route.geometry = nil end -- kept in geometry.json
   local ok = M.env.storage.writeJson(runDir(run.id) .. "/snapshot.json", run)
+  run.route.geometry = geom
   M.env.storage.writeJson(M.env.storage.ROOT .. "/current.json", { id = run.id, active = runCore.isActive(run) })
   return ok
+end
+
+-- Write sealed telemetry blocks, one file each; never rewritten.
+function M.writeTelemetry()
+  local run = S.run
+  if not run or not run.sys.telemetry then return end
+  for _, b in ipairs(telemetry.take(run)) do
+    M.env.storage.writeJson(string.format("%s/telemetry/%06d.json", runDir(run.id), b.n), b)
+  end
 end
 
 local function appendEvent(ev)
@@ -208,12 +249,17 @@ function M.newRun(opts)
   local r, why = M.buildRoute(opts)
   if not r then return nil, why end
   local now = M.env.now()
+  local rs = rules.resolve(r.settings.preset, opts and opts.rules or { aggressivePolice = opts and opts.aggressivePolice })
+  local world = M.env.world() or {}
   local run
   run, why = runCore.create(r, {
-    now = now, simStartUtc = simStart(r, now), modVersion = M.modVersion(), preset = r.settings.preset,
-    car = opts and opts.car, salt = math.random(1, 1e9),
+    now = now, simStartUtc = simStart(r, now), modVersion = M.modVersion(), preset = rs.preset, rules = rs,
+    car = (opts and opts.car) or M.env.car(), salt = math.random(1, 1e9),
+    meta = { modListHash = world.modListHash },
   })
   if not run then return nil, why end
+  run.lockBase = lockouts.baseline(world)
+  run.violations = {}
   S.run = run
   S.todSynced = false
   S.legIndex = 1
@@ -245,8 +291,19 @@ function M.continueRun(id)
   if data.v ~= runCore.SAVE_VERSION then return nil, "save version " .. tostring(data.v) .. " not supported" end
   S.run = data
   S.todSynced = false
+  local geomData = st.readJson(runDir(id) .. "/geometry.json")
+  if geomData and geomData.points then
+    runCore.setGeometry(data, geomData.points)
+    data.route.geometryComplete = true
+  end
   local now = M.env.now()
   local away = runCore.resume(data, now)
+  -- The car is exactly where you left it, parked, with the fuel it had (GDD 4).
+  if runCore.isActive(data) and data.pos and data.status == "running" then
+    M.env.earth.teleport(data.pos.lat, data.pos.lon, "Where you left the car")
+    local f = data.sys.fuel
+    if f and f.litres then runCore.queueAction(data, { type = "setFuel", litres = f.litres }) end
+  end
   S.legIndex = data.legIndex or 1
   S.legs = nil
   M.planLegs()
@@ -262,6 +319,7 @@ end
 function M.abandon()
   if not S.run then return false end
   local ev = runCore.endRun(S.run, "abandoned", M.env.now())
+  if S.run.sys.telemetry then telemetry.flush(S.run, M.env.now()) end
   if ev then appendEvent(ev) end
   M.save()
   notify("Run abandoned.")
@@ -287,11 +345,20 @@ local function describe(ev)
   end
   if ev.type == "rejoined_corridor" then return "Back on the prepared corridor." end
   if ev.type == "clock_flag" then return "Clock check: " .. tostring(ev.detail) .. ". The run is marked unverified." end
+  if ev.type == "out_of_fuel" then
+    if ev.outcome == "end" then return "Out of fuel. Iron Man: the run is over." end
+    return string.format("Out of fuel. Towed %.1f miles back to %s.", ev.towMiles or 0, tostring(ev.to))
+  end
+  if ev.type == "repair_done" then return "Repair done. Drive on." end
+  if ev.type == "refuel_done" then return "Tank full." end
+  if ev.type == "crash" then return "Crash. Stop and press Repair when you're ready." end
   if ev.message then return ev.message end
   return nil
 end
 
 M.IMPORTANT = {
+  out_of_fuel = true, repair_done = true, refuel_done = true, crash = true, fuel_anomaly = true, lockout = true,
+  repair_started = true,
   started = true, checkpoint = true, area = true, run_finished = true, run_ended = true, penalty = true,
   clock_flag = true, state_changed = true, left_corridor = true,
 }
@@ -327,6 +394,11 @@ function M.view()
   end
   local ms = M.env.earth.speedLimit()
   v.speedLimitMs = ms
+  v.fuel = fuel.view(run)
+  v.repair = repair.view(run)
+  v.board = M.board()
+  v.preset = run.rules and rules.LABELS[run.rules.preset]
+  v.violations = run.violations and #run.violations or 0
   for _, fn in ipairs(M.viewExtras) do pcall(fn, v, run, now) end
   return v
 end
@@ -345,9 +417,16 @@ function M.tick(dtReal)
   end
   if M.env.earth.rebasing() then return {} end
   local sample = M.sample()
+  if sample then
+    sample.reason = repair.reason(run) or (run.sys.fuel and run.sys.fuel.refueling and "fuel") or sample.reason
+    S.lastSample = sample
+  end
   local events = runCore.tick(run, now, dtReal, sample)
+  M.checkLockouts(dtReal, sample, events)
+  M.applyActions()
   local saveNow = false
   for _, ev in ipairs(events) do
+    if ev.type == "run_finished" or ev.type == "run_ended" then telemetry.flush(run, now) end
     appendEvent(ev)
     if M.IMPORTANT[ev.type] then saveNow = true end
     local text = describe(ev)
@@ -358,6 +437,13 @@ function M.tick(dtReal)
   if saveNow or S.saveAcc >= M.SAVE_EVERY then
     S.saveAcc = 0
     M.save()
+  end
+  S.stationAcc = (S.stationAcc or 1e9) + dtReal
+  if run.pos and S.stationAcc >= 30 then
+    S.stationAcc = 0
+    M.env.earth.gasStations(run.pos.lat, run.pos.lon, 3000, function(list)
+      if S.run == run then fuel.addStations(run, list) end
+    end)
   end
   S.geoAcc = S.geoAcc + dtReal
   if S.geoAcc >= M.GEOMETRY_EVERY then
@@ -372,6 +458,112 @@ function M.tick(dtReal)
     M.env.setTimeOfDay(lt.tod)
   end
   return events
+end
+
+-- Apply what the systems queued (fuel, repair, freeze, teleport).
+function M.applyActions()
+  local run = S.run
+  if not run then return end
+  for _, a in ipairs(runCore.takeActions(run)) do
+    if a.type == "teleport" then
+      M.env.earth.teleport(a.lat, a.lon, a.name)
+    elseif not M.env.vehicleAction(a) then
+      M.env.log("W", "no handler for action " .. tostring(a.type))
+    end
+  end
+end
+
+-- Lockouts once a second while the clock runs (GDD 5.4).
+local lockAcc = 0
+function M.checkLockouts(dt, sample, events)
+  local run = S.run
+  if not run or run.status ~= "running" or not run.lockBase then return end
+  lockAcc = lockAcc + (dt or 0)
+  if lockAcc < 1 then return end
+  lockAcc = 0
+  local w = M.env.world() or {}
+  w.speed = sample and sample.speed
+  run.lockSeen = run.lockSeen or {}
+  local found = lockouts.check(run.lockBase, w, run.lockSeen, {
+    carSwap = run.rules and run.rules.carSwap, trafficCounts = true, trafficManaged = true,
+  })
+  for _, v in ipairs(found) do M.addViolation(v, events) end
+end
+
+function M.addViolation(v, events)
+  local run = S.run
+  if not run then return end
+  run.violations = run.violations or {}
+  run.violations[#run.violations + 1] = { rule = v.rule, text = v.text, severity = v.severity, t = M.env.now() }
+  if v.severity == "unranked" then run.meta.unranked = true end
+  local ev = { type = "lockout", rule = v.rule, message = v.text .. (v.severity == "unranked" and
+    ". This run is now unranked." or ". The run is flagged."), t = M.env.now() }
+  appendEvent(ev)
+  if events then events[#events + 1] = ev end
+  notify(ev.message)
+end
+
+-- Player actions -------------------------------------------------------------------
+
+function M.requestRepair()
+  local run = S.run
+  if not run or run.status ~= "running" then return false, "no running run" end
+  local s = S.lastSample or M.sample() or {}
+  local evs = {}
+  local ok, res = repair.request(run, M.env.now(), s, function(ev) evs[#evs + 1] = ev end)
+  for _, ev in ipairs(evs) do appendEvent(ev) end
+  M.applyActions()
+  if not ok then notify("Can't repair: " .. tostring(res)) return false, res end
+  if res.kind == "end" then notify("The car is totaled. Iron Man: the run is over.") M.save() return true end
+  notify(string.format("%s: %s. The clock keeps running.", res.kind == "repair" and "Repairing" or
+    (res.kind == "tow" and "Tow truck called, car will be fixed" or "Respawning"), timeutil.formatShort(res.wait)))
+  M.save()
+  return true
+end
+
+function M.requestRefuel()
+  local run = S.run
+  if not run or run.status ~= "running" then return false, "no running run" end
+  local ok, why = fuel.requestRefuel(run, S.lastSample or M.sample() or {})
+  if ok then notify("Refueling at about 9 gallons a minute. Stay stopped.") else notify("Can't refuel: " .. why) end
+  return ok, why
+end
+
+-- Arcade save slots (GDD 9.5). Other presets can't go back.
+function M.saveSlot(n)
+  local run = S.run
+  if not run or not (run.rules and run.rules.reloadAllowed) then return false, "only Arcade has save slots" end
+  return M.env.storage.writeJson(string.format("%s/slot%d.json", runDir(run.id), tonumber(n) or 1), run)
+end
+
+function M.loadSlot(n)
+  local run = S.run
+  if not run or not (run.rules and run.rules.reloadAllowed) then return false, "only Arcade has save slots" end
+  local data = M.env.storage.readJson(string.format("%s/slot%d.json", runDir(run.id), tonumber(n) or 1))
+  if not data then return false, "slot is empty" end
+  data.meta = data.meta or {}
+  data.meta.reloaded = true
+  -- Time never goes back, even in Arcade: keep the real clock.
+  data.clock = run.clock
+  data.penaltyTotal = math.max(data.penaltyTotal or 0, 0)
+  S.run = data
+  if data.pos then M.env.earth.teleport(data.pos.lat, data.pos.lon, "Save slot " .. tostring(n)) end
+  local f = data.sys.fuel
+  if f and f.litres then runCore.queueAction(data, { type = "setFuel", litres = f.litres }) end
+  M.applyActions()
+  M.save()
+  return true
+end
+
+-- Leaderboard class right now.
+function M.board()
+  local run = S.run
+  if not run or not run.rules then return nil end
+  return rules.classify(run.rules, {
+    carClass = run.car and run.car.class, debugUsed = (run.meta and (run.meta.debugUsed or run.meta.unranked)),
+    reloaded = run.meta and run.meta.reloaded, cleared = run.prep and run.prep.cleared or false,
+    verified = runCore.verified(run),
+  })
 end
 
 -- Game hooks -----------------------------------------------------------------------
@@ -435,11 +627,17 @@ end
 function M.uiAbandon() M.abandon(); M.env.ui("CannonballState", M.view()) end
 function M.uiRefresh() M.env.ui("CannonballState", M.view()) end
 function M.uiSetGps() M.setGps(S.legIndex) end
+function M.uiRepair() M.requestRepair() end
+function M.uiRefuel() M.requestRefuel() end
+function M.uiStopRefuel() if S.run then fuel.stopRefuel(S.run) end end
+function M.uiSaveSlot(n) local ok, why = M.saveSlot(n) notify(ok and ("Saved to slot " .. n) or why) end
+function M.uiLoadSlot(n) local ok, why = M.loadSlot(n) notify(ok and ("Loaded slot " .. n) or why) end
 
 -- Test helper: forget the in-memory state.
 function M._reset()
   S.run = nil; S.acc = 0; S.uiAcc = 0; S.saveAcc = 0; S.stateAcc = 0; S.todAcc = 0; S.geoAcc = 0
   S.legIndex = 1; S.legs = nil; S.geometryVersion = nil; S.lastState = nil; S.toasts = {}; S.listeners = {}
+  S.lastSample = nil
 end
 
 return M
