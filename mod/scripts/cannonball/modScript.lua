@@ -5,6 +5,7 @@ local names = {
   "cannonball_vehicles",
   "cannonball_debug",
   "cannonball_prep",
+  "cannonball_roadfix",
   "cannonball_world",
   "cannonball_mp",
   "cannonball_report",

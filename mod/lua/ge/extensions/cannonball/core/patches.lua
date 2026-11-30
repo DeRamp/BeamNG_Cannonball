@@ -6,9 +6,11 @@
 -- inspector). A later source replaces an earlier patch for the same way and
 -- fix type.
 --
--- BeamNG.Earth has no "block built" hook yet, so patches can't change the
--- world today. They are recorded, shown, and can be sent upstream; applying
--- them waits on that hook (GDD 17, open question 1).
+-- "smooth" fixes with params.plates are applied today: cannonball_roadfix lays
+-- collision plates on top of the road (core/surface.lua). The other fix types
+-- need to change or remove BeamNG.Earth's own objects, which an add-on can't do
+-- until Earth has a "block built" hook (GDD 17, open question 1); they are
+-- recorded, shown, and can be sent upstream.
 
 local json = require("cannonball/core/json")
 local sha = require("cannonball/core/sha256")
@@ -30,7 +32,7 @@ M.FIX_TYPES = {
 -- Which fix a validator rule suggests.
 M.SUGGEST = {
   hole = "force_deck", bridge_deck = "force_deck", step = "smooth", bump = "smooth", slope = "smooth",
-  clearance = "clear_collision", lane = "clear_collision", buried = "raise", floating = "lower",
+  clearance = "clear_collision", low_overpass = "clear_collision", lane = "clear_collision", buried = "raise", floating = "lower",
   no_limit = "speed_limit",
 }
 
@@ -47,6 +49,17 @@ function M.validate(p)
     errs[#errs + 1] = "bbox min is greater than max"
   elseif (b.maxLat - b.minLat) > 0.05 or (b.maxLon - b.minLon) > 0.05 then
     errs[#errs + 1] = "bbox is too big for one patch (over ~5 km)"
+  end
+  if p.params and p.params.plates ~= nil then
+    if type(p.params.plates) ~= "table" or #p.params.plates == 0 or #p.params.plates > 400 then
+      errs[#errs + 1] = "params.plates must be a list of 1 to 400 plates"
+    else
+      for i, pl in ipairs(p.params.plates) do
+        for _, k in ipairs({ "lat0", "lon0", "lat1", "lon1", "z0", "z1", "width", "thickness" }) do
+          if type(pl[k]) ~= "number" then errs[#errs + 1] = "plate " .. i .. " needs " .. k; break end
+        end
+      end
+    end
   end
   if (p.fixType == "raise" or p.fixType == "lower") then
     local m = p.params and p.params.metres

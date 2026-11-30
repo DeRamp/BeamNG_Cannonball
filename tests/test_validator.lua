@@ -67,13 +67,14 @@ end
 
 function T.clearance_lane_and_tunnels()
   local r = rules(validator.check(road(10, function(i, p)
-    if i == 2 then p.clearance = 3.2 end
-    if i == 3 then p.clearance = 3.2; p.tunnel = true end
+    if i == 2 then p.clearance = 2.5 end                -- something low: blocking
+    if i == 3 then p.clearance = 2.5; p.tunnel = true end -- a tunnel roof is meant to be there
     if i == 4 then p.clearance = 7 end
+    if i == 5 then p.clearance = 4.0 end                -- a low overpass: warning
     if i == 6 then p.lateral = 0.8 end
     if i == 7 then p.lateral = 2.5 end
   end)))
-  H.eq(r.clearance, 1); H.eq(r.lane, 1)
+  H.eq(r.clearance, 1); H.eq(r.lane, 1); H.eq(r.low_overpass, 1)
 end
 
 function T.buried_and_floating_but_not_on_structures()
