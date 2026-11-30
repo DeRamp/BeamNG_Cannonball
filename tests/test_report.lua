@@ -169,4 +169,22 @@ function T.open_report_falls_back_to_clipboard()
   end)
 end
 
+function T.glitch_report_fills_the_form()
+  local spot = { text = "Sudden step", ruleList = { "step" }, severity = "blocking", count = 3, from = 16093.44,
+    lat = 40.123456, lon = -99.5, wayIds = { ["99"] = true } }
+  local ctx = report.glitchContext(spot, { fixType = "smooth" }, { modVersion = "0.1" })
+  local q = query(report.buildIssueUrl(ctx))
+  has(q.title, "[Glitch] Sudden step at 40.12346")
+  has(q["what-happened"], "10.0 miles into the route")
+  has(q["what-happened"], "OSM ways: 99")
+  has(q["what-happened"], '"fixType":"smooth"')
+  has(q.steps, "Teleport to 40.123456")
+  eq(q.expected ~= nil, true)
+end
+
+function T.earth_app_version_is_preferred()
+  withGlobals({ beamngEarth_api = { version = function() return 1 end, earthVersion = function() return "1.8.2" end } },
+    function() eq(report.collectContext().earthVersion, "1.8.2") end)
+end
+
 return T
