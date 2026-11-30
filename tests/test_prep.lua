@@ -87,7 +87,10 @@ function T.finds_a_hole_and_inspector_actions_work()
     local v = prep.view()
     H.eq(#v.spots, 1)
     H.eq(v.spots[1].severity, "blocking")
-    H.falsy(run.prep.cleared)
+    -- The hole gets a deck of plates, so the spot is patched and the route clears.
+    H.eq(v.spots[1].status, "patched")
+    H.eq(v.fixes, 1)
+    H.truthy(run.prep.cleared)
     local id = v.spots[1].id
     H.truthy(prep.goTo(id))
     -- The hole is still there: re-check keeps it open.
@@ -98,6 +101,58 @@ function T.finds_a_hole_and_inspector_actions_work()
     H.truthy(run.prep.cleared)
     H.eq(#prep.suggestedPatches(), 0)
   end)
+end
+
+-- The "-_-" dip under an overpass: the probe sees the deck 7 m up and the road
+-- 0.8 m lower for 24 m. Prep must read the road (not the deck) and fix the dip.
+function T.dip_under_an_overpass_is_read_and_fixed()
+  local prep, main, earth = setup()
+  local refs = {}
+  with(main, function()
+    local run = assert(main.newRun({ challenge = shortChallenge() }))
+    earth.lastLegEnd = run.route.challenge.start
+    local surface = require("cannonball/core/surface")
+    prep.env.probe = function(pt)
+      local road = 10
+      if pt.along >= 1000 and pt.along < 1024 then road = 9.2 end
+      local hits = { road }
+      local over = pt.along >= 980 and pt.along < 1044
+      if over then hits = { 17, road } end
+      refs[#refs + 1] = pt.ref
+      local ground, under = surface.pick(hits, pt.ref or 10)
+      return { along = pt.along, lat = pt.lat, lon = pt.lon, ground = ground, alt = ground, under = under,
+        clearance = over and (17 - 0.8 - ground) or nil }
+    end
+    prep.start()
+    runUntil(prep, "done")
+    local v = prep.view()
+    H.truthy(#v.spots >= 1)
+    for _, s in ipairs(v.spots) do
+      H.eq(s.status, "patched")
+      for _, r in ipairs(s.rules) do H.truthy(r ~= "clearance", "the deck is not read as the road") end
+    end
+    H.eq(v.fixes, 1)
+    local fix = prep._P.fixes[1]
+    H.truthy(#fix.params.plates > 0)
+    H.truthy(fix.params.clearance >= 4.5)
+    H.truthy(refs[#refs] ~= nil, "probes get a reference height")
+    H.truthy(run.prep.cleared)
+  end)
+end
+
+function T.layers_cast_through_a_deck()
+  local prep = setup()
+  -- Surfaces at 17 (deck top), 16.2 (deck bottom), 10 (road).
+  local surfaces = { 17, 16.2, 10 }
+  local function castRay(from, _, len)
+    for _, h in ipairs(surfaces) do
+      if h <= from.z and from.z - h <= len then return from.z - h end
+    end
+    return len
+  end
+  local function vec3(x, y, z) return { x = x, y = y, z = z } end
+  local hits = prep._layers(castRay, vec3, 0, 0, 90, 200)
+  H.eq(#hits, 3); H.eq(hits[3], 10)
 end
 
 function T.waive_clears_and_progress_survives_restart()

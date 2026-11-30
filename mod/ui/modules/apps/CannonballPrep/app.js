@@ -18,7 +18,9 @@ angular.module('beamng.apps')
       '  <div ng-if="v.stations !== undefined">Gas stations found: {{v.stations}}</div>' +
       '  <div ng-if="v.summary" ng-style="{color: v.summary.cleared ? \'#a5d6a7\' : \'#ffb74d\'}">' +
       '    {{v.summary.cleared ? "Route cleared" : "Not cleared"}}: {{v.summary.blocking}} blocking, ' +
-      '    {{v.summary.warning}} warnings, {{v.summary.fixed}} fixed, {{v.summary.waived}} waived</div>' +
+      '    {{v.summary.warning}} warnings, {{v.summary.patched || 0}} smoothed, {{v.summary.fixed}} fixed, ' +
+      '    {{v.summary.waived}} waived</div>' +
+      '  <div ng-if="v.fixes">Road fixes: {{v.fixes}} stretches get smoothing plates (dips, lips, holes).</div>' +
       '  <div ng-if="!v.canPrep" style="color:#ffb74d;">Stage a run first. Prep runs before the clock starts.</div>' +
       '  <button ng-click="call(\'start()\')" ng-disabled="!v.canPrep">Start</button>' +
       '  <button ng-click="call(\'pause()\')">Pause</button>' +

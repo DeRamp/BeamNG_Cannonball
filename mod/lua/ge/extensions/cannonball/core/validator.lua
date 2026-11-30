@@ -10,6 +10,7 @@
 --   ground     height (m) of the first surface hit straight down; nil = nothing hit (a hole)
 --   terrain    terrain height under the probe (m), when known
 --   clearance  m from the road surface to the first collision above it; nil = clear
+--   under      true when the road is under another surface (an overpass deck)
 --   lateral    m from the lane centre to the nearest collision at car height; nil = clear
 --   bridge     true where the map says bridge
 --   tunnel     true where the map says tunnel (or Earth's inTunnel)
@@ -25,7 +26,8 @@ M.RULES = {
   step = { severity = "blocking", text = "Sudden step in the road surface" },
   bump = { severity = "warning", text = "Small step or bump in the road surface" },
   slope = { severity = "warning", text = "Sudden change of slope" },
-  clearance = { severity = "blocking", text = "Something solid over the road (overpass clearance)" },
+  clearance = { severity = "blocking", text = "Something solid low over the road" },
+  low_overpass = { severity = "warning", text = "Low overpass (under 4.5 m of headroom)" },
   lane = { severity = "blocking", text = "Collision inside the lane (pole, building, sidewalk)" },
   buried = { severity = "warning", text = "Road far below the terrain (buried road)" },
   floating = { severity = "warning", text = "Road far above the terrain (floating road)" },
@@ -38,7 +40,8 @@ M.DEFAULTS = {
   stepBlocking = 0.35,    -- m between two probes
   stepWarning = 0.15,
   slopeChange = 0.10,     -- grade change (10 %) between neighbouring segments
-  clearance = 5.0,        -- m envelope over the road
+  clearance = 4.5,        -- m of headroom; less is a low overpass (warning)
+  clearanceBlocking = 3.0, -- m; less than this and a car can hit it
   laneHalfWidth = 1.6,    -- m
   buried = 2.0,           -- m road below terrain
   floating = 2.5,         -- m road above terrain (not on a bridge)
@@ -51,7 +54,7 @@ local function opt(o, k) return (o and o[k]) or M.DEFAULTS[k] end
 local function issue(rule, p, extra)
   local r = M.RULES[rule]
   local it = { rule = rule, severity = r.severity, text = r.text, along = p.along, lat = p.lat, lon = p.lon,
-    wayId = p.wayId }
+    wayId = p.wayId, ground = p.ground, under = p.under }
   for k, v in pairs(extra or {}) do it[k] = v end
   return it
 end
@@ -118,8 +121,12 @@ function M.check(probes, o)
         end
       end
     end
-    if p.clearance and p.clearance < opt(o, "clearance") and not p.tunnel then
-      out[#out + 1] = issue("clearance", p, { clearance = p.clearance })
+    if p.clearance and not p.tunnel then
+      if p.clearance < opt(o, "clearanceBlocking") then
+        out[#out + 1] = issue("clearance", p, { clearance = p.clearance })
+      elseif p.clearance < opt(o, "clearance") then
+        out[#out + 1] = issue("low_overpass", p, { clearance = p.clearance })
+      end
     end
     if p.lateral and p.lateral < opt(o, "laneHalfWidth") then
       out[#out + 1] = issue("lane", p, { lateral = p.lateral })
@@ -190,9 +197,10 @@ end
 -- Is the route cleared (GDD 6.3)? Open blocking spots stop it. Spots can be
 -- "fixed" (re-checked clean) or "waived" by the player (listed in the run record).
 function M.summary(spots)
-  local s = { blocking = 0, warning = 0, info = 0, fixed = 0, waived = 0, open = 0 }
+  local s = { blocking = 0, warning = 0, info = 0, fixed = 0, waived = 0, open = 0, patched = 0 }
   for _, sp in ipairs(spots) do
     if sp.status == "fixed" then s.fixed = s.fixed + 1
+    elseif sp.status == "patched" then s.patched = s.patched + 1
     elseif sp.status == "waived" then s.waived = s.waived + 1
     else
       s.open = s.open + 1
