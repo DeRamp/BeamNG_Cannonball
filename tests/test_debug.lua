@@ -104,4 +104,18 @@ function T.station_here_lets_you_refuel()
   end)
 end
 
+function T.trap_ahead_and_heat()
+  local dbg, main, earth = fresh()
+  with(main, function()
+    local run = assert(main.newRun({ challenge = "c2c" }))
+    dbg.teleportPastStart(100)
+    earth.state = "OH"
+    main.onUpdate(0.3)
+    H.truthy(dbg.trapAhead("laser"))
+    H.eq(run.sys.police.traps[#run.sys.police.traps].kind, "laser")
+    H.truthy(dbg.addHeat(50))
+    H.eq(main.view().heat, 50)
+  end)
+end
+
 return T
