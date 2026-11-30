@@ -49,6 +49,17 @@ function T.c2c_progress()
   H.eq(#challenge.update(c, p, at(c.finish, "CA", 100001)), 0, "finishes once")
 end
 
+function T.staged_away_from_the_start_waits_for_the_start_zone()
+  local c = challenge.builtin("c2c")
+  local p = challenge.newProgress(c)
+  p.mustEnterStart = true
+  local far = away(c.start, 5000)
+  H.eq(#challenge.update(c, p, { lat = far.lat, lon = far.lon, t = 1 }), 0)
+  challenge.update(c, p, at(c.start, "NY", 2))
+  local ev = challenge.update(c, p, { lat = far.lat, lon = far.lon, t = 3 })
+  H.eq(ev[1].type, "left_start")
+end
+
 function T.c2c2c_needs_the_turnaround()
   local c = challenge.builtin("c2c2c")
   local p = challenge.newProgress(c)

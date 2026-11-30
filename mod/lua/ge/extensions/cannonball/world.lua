@@ -148,14 +148,14 @@ function M.watchTick(dt)
   watchAcc = watchAcc + (dt or 0)
   if watchAcc < M.WATCH_EVERY then return end
   watchAcc = 0
-  if not M.settings.watchTraffic then return end
+  -- Always count (so a test can compare); only recycle when the watchdog is on.
   local player, cars = M.env.sample()
   if not player then return end
   local t = M.env.clock()
   watchStart = watchStart or t
   aiwatch.forgive(M._watch, cars)
   for _, a in ipairs(aiwatch.observe(M._watch, t, player, cars)) do
-    if a.type == "recycle" then M.env.recycle(a.id) end
+    if a.type == "recycle" and M.settings.watchTraffic then M.env.recycle(a.id) end
   end
 end
 
@@ -168,9 +168,11 @@ function M.trafficReport()
   local v = M.trafficView()
   local w = v.watch
   local text = string.format(
-    "AI traffic, last %.0f min: %d pop-ins, %d pop-outs, %d U-turns, %d stub exits, %d recycled. "
-    .. "Road graph: %d builds, %d gaps joined, %d stub links damped, %d errors.",
-    v.minutes, w.popin, w.popout, w.uturn, w.exit, w.recycled, v.nav.builds, v.nav.gaps, v.nav.stubs, v.nav.errors)
+    "AI traffic, last %.0f min: %d pop-ins, %d pop-outs, %d U-turns, %d stub exits, %d flagged to recycle. "
+    .. "Road graph: %d builds, %d gaps joined, %d stub links damped, %d errors. "
+    .. "Graph fixes %s, watchdog %s.",
+    v.minutes, w.popin, w.popout, w.uturn, w.exit, w.recycled, v.nav.builds, v.nav.gaps, v.nav.stubs, v.nav.errors,
+    M.settings.fixNavgraph and "ON" or "OFF", M.settings.watchTraffic and "ON" or "OFF")
   local m = main()
   if m.notify then m.notify(text, 10) end
   return text
@@ -190,9 +192,11 @@ function M.onExtensionLoaded()
     dbg.addButton("Traffic: AI report", "cannonball_world.trafficReport()")
     dbg.addButton("Traffic: reset counts", "cannonball_world.trafficReset()")
     dbg.addButton("Traffic: road graph fixes on/off",
-      "cannonball_world.settings.fixNavgraph = not cannonball_world.settings.fixNavgraph")
+      "cannonball_world.settings.fixNavgraph = not cannonball_world.settings.fixNavgraph; "
+      .. "cannonball_world.trafficReport()")
     dbg.addButton("Traffic: watchdog on/off",
-      "cannonball_world.settings.watchTraffic = not cannonball_world.settings.watchTraffic")
+      "cannonball_world.settings.watchTraffic = not cannonball_world.settings.watchTraffic; "
+      .. "cannonball_world.trafficReport()")
   end
 end
 

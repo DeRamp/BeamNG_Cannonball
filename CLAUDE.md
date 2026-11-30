@@ -41,16 +41,22 @@ They are defined in `.github/labels.json` and created by the "Sync labels" workf
 ```
 mod/                              the mod; its contents are the root of the zip BeamNG loads
   lua/ge/extensions/cannonball/   game-engine Lua, loaded as cannonball_<file> extensions
+    core/                         pure Lua logic (run, rules, route, validator, police, ...), unit tested in CI
+    main.lua                      run controller (cannonball_main); the thin game-facing glue
+    debug.lua, prep.lua, ...      debug tools, route prep, vehicles, world, co-driver, export
     report.lua                    "Report a bug" link builder (cannonball_report)
+  lua/vehicle/extensions/cannonball/ vehicle-side Lua (fuel, freeze, powertrain snapshot)
   scripts/cannonball/modScript.lua  loads our extensions when the mod is activated
   ui/modules/apps/CannonballReport/ the "Report a bug" UI app (AngularJS directive)
 tests/                            plain-Lua unit tests, no dependencies
 tools/build.sh                    packs mod/ into dist/cannonball.zip
+server/beammp/Cannonball/         BeamMP server relay plugin for co-drivers
 docs/GDD.md                       game design document
+docs/TESTING.md                   in-game test procedure
 ```
 
-The planned modules (run, rules, route, police, ...) go next to `report.lua`, as the GDD's architecture section
-lays out. The mod is an add-on to BeamNG.Earth and talks to it only through `beamngEarth_api`.
+Logic goes in `core/` as pure Lua with tests; game API calls stay in the glue modules, as the GDD's architecture
+section lays out. The mod is an add-on to BeamNG.Earth and talks to it only through `beamngEarth_api`.
 
 The mod version is `M.MOD_VERSION` in `mod/lua/ge/extensions/cannonball/report.lua` until a shared version module
 exists. Bump it only when Aidan asks.
